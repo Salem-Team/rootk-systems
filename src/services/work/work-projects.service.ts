@@ -51,6 +51,16 @@ function canManageProjects(): boolean {
   );
 }
 
+function canManageAssignedProjectPhases(): boolean {
+  const role = getSessionRole();
+  if (role !== AppRole.employee) return true;
+  return hasPermissionId(
+    "tasks.manageAssignedProjectPhases",
+    getSessionPermissions(),
+    role
+  );
+}
+
 function visibleToActor(rows: WorkProject[], employeeId: string): WorkProject[] {
   if (canSeeAllProjects()) return rows;
   return rows.filter((project) => projectIncludesEmployee(project, employeeId));
@@ -113,39 +123,72 @@ export async function updateWorkProject(
   id: string,
   input: WorkProjectBody
 ): Promise<ApiResponse<WorkProject>> {
-  const { userId } = actorContext();
+  const { userId, employeeId } = actorContext();
   if (isApiMode()) {
     const res = await patchWorkProject(id, input);
     if (res.success) emitWorkUpdated();
     return res;
   }
   try {
-    if (!canManageProjects()) {
-      throw new ForbiddenError("Only managers can edit projects");
-    }
     const current = await workProjectRepository.findById(id);
     if (!current) throw new NotFoundError("Project not found");
-    const parsed = workProjectBodySchema.safeParse(input);
-    if (!parsed.success) {
-      throw new ValidationError("Invalid project payload", parsed.error.flatten());
+
+    if (canManageProjects()) {
+      const parsed = workProjectBodySchema.safeParse(input);
+      if (!parsed.success) {
+        throw new ValidationError(
+          "Invalid project payload",
+          parsed.error.flatten()
+        );
+      }
+      const data = parsed.data;
+      const next = touchEntity(current, userId, {
+        name: data.name,
+        description: data.description,
+        technicalDetails: data.technicalDetails,
+        fullDescription: data.fullDescription,
+        status: data.status,
+        startDate: data.startDate,
+        endDate: data.endDate,
+        leadId: data.leadId,
+        memberIds: data.memberIds,
+        phases: data.phases,
+      });
+      const saved = await workProjectRepository.update(id, next);
+      if (!saved) throw new NotFoundError("Project not found");
+      emitWorkUpdated();
+      return ok(saved, "Project updated");
     }
-    const data = parsed.data;
-    const next = touchEntity(current, userId, {
-      name: data.name,
-      description: data.description,
-      technicalDetails: data.technicalDetails,
-      fullDescription: data.fullDescription,
-      status: data.status,
-      startDate: data.startDate,
-      endDate: data.endDate,
-      leadId: data.leadId,
-      memberIds: data.memberIds,
-      phases: data.phases,
-    });
-    const saved = await workProjectRepository.update(id, next);
-    if (!saved) throw new NotFoundError("Project not found");
-    emitWorkUpdated();
-    return ok(saved, "Project updated");
+
+    if (
+      canManageAssignedProjectPhases() &&
+      projectIncludesEmployee(current, employeeId)
+    ) {
+      if (!Array.isArray(input.phases)) {
+        throw new ValidationError("Invalid project phases");
+      }
+      const phases = input.phases
+        .map((phase) => ({
+          ...phase,
+          name: String(phase.name ?? "").trim(),
+          description: String(phase.description ?? "").trim(),
+          tasks: Array.isArray(phase.tasks) ? phase.tasks : [],
+        }))
+        .filter((phase) => phase.name);
+      if (
+        input.phases.some((phase) => !String(phase.name ?? "").trim()) &&
+        phases.length !== input.phases.length
+      ) {
+        throw new ValidationError("Name every phase");
+      }
+      const next = touchEntity(current, userId, { phases });
+      const saved = await workProjectRepository.update(id, next);
+      if (!saved) throw new NotFoundError("Project not found");
+      emitWorkUpdated();
+      return ok(saved, "Project updated");
+    }
+
+    throw new ForbiddenError("Only managers can edit projects");
   } catch (error) {
     return fromError(error, emptyWorkProject(id));
   }

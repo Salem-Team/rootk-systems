@@ -6,6 +6,7 @@ import { ar as arLocale, enUS } from "date-fns/locale";
 import { CheckCircle2, FileText, FolderKanban } from "lucide-react";
 import { ProjectAnnexReadout } from "@/components/work/project-annex-readout";
 import { ProjectPdfCard } from "@/components/work/project-pdf-card";
+import { EmployeeProjectPhasesEditor } from "@/components/work/employee-project-phases-editor";
 import { LtrNum } from "@/components/shared/ltr-num";
 import { statusLabelKey } from "@/components/work/employee-work-hub-types";
 import { TaskViewSheet } from "@/components/work/task-view-sheet";
@@ -19,6 +20,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  useHasAnyPermission,
+  useHasPermission,
+} from "@/hooks/use-permission";
 import { useTranslation } from "@/hooks/use-translation";
 import type { TranslationPath } from "@/i18n";
 import { projectHasTechnicalAnnex, summarizePhases } from "@/lib/work-project";
@@ -169,6 +174,13 @@ export function EmployeeWorkProjectsPanel({
 }) {
   const { t, locale } = useTranslation();
   const dateLocale = locale === "ar" ? arLocale : enUS;
+  const canFullyManageProjects = useHasAnyPermission([
+    "tasks.assign",
+    "tasks.editOthers",
+  ]);
+  const canManageAssignedPhases = useHasPermission(
+    "tasks.manageAssignedProjectPhases"
+  );
   const [projects, setProjects] = useState<WorkProject[]>([]);
   const [projectTasks, setProjectTasks] = useState<WorkTask[]>([]);
   const [loading, setLoading] = useState(true);
@@ -320,9 +332,18 @@ export function EmployeeWorkProjectsPanel({
               names={names}
               dateLocale={dateLocale}
               workTasks={allTasks}
+              canManagePhases={
+                (canFullyManageProjects || canManageAssignedPhases) &&
+                isProjectMember(selected, employeeId)
+              }
               onOpenTask={setViewing}
               onMarkDone={onMarkDone}
               onCycleStatus={onCycleStatus}
+              onProjectUpdated={(next) => {
+                setProjects((current) =>
+                  current.map((row) => (row.id === next.id ? next : row))
+                );
+              }}
             />
           ) : null}
         </DialogContent>
@@ -356,18 +377,22 @@ function ProjectReadView({
   names,
   dateLocale,
   workTasks,
+  canManagePhases,
   onOpenTask,
   onMarkDone,
   onCycleStatus,
+  onProjectUpdated,
 }: {
   project: WorkProject;
   employeeId: string;
   names: Map<string, string>;
   dateLocale: typeof arLocale;
   workTasks: WorkTask[];
+  canManagePhases?: boolean;
   onOpenTask: (task: WorkTask) => void;
   onMarkDone?: (task: WorkTask) => void;
   onCycleStatus?: (task: WorkTask) => void;
+  onProjectUpdated?: (project: WorkProject) => void;
 }) {
   const { t } = useTranslation();
   const mineRows = project.phases.flatMap((phase) =>
@@ -473,6 +498,13 @@ function ProjectReadView({
               ))}
             </ul>
           </section>
+        ) : null}
+
+        {canManagePhases ? (
+          <EmployeeProjectPhasesEditor
+            project={project}
+            onSaved={onProjectUpdated}
+          />
         ) : null}
 
         <section className="grid gap-3">

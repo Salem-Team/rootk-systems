@@ -252,22 +252,43 @@ export class WorkProjectsService {
     id: string,
     body: Record<string, unknown>
   ) {
-    this.assertCanManage(actor);
     const current = await this.prisma.workProject.findFirst({
       where: { id, companyId, deletedAt: null },
     });
     if (!current) throw new NotFoundException("Project not found");
-    const data = this.readPayload(body);
-    const row = await this.prisma.workProject.update({
-      where: { id },
-      data: {
-        ...data,
-        phases: data.phases as unknown as Prisma.InputJsonValue,
-        updatedBy: actor.userId,
-        version: { increment: 1 },
-      },
-    });
-    return this.mapProject(row);
+
+    if (this.canFullyManageProjects(actor)) {
+      const data = this.readPayload(body);
+      const row = await this.prisma.workProject.update({
+        where: { id },
+        data: {
+          ...data,
+          phases: data.phases as unknown as Prisma.InputJsonValue,
+          updatedBy: actor.userId,
+          version: { increment: 1 },
+        },
+      });
+      return this.mapProject(row);
+    }
+
+    if (
+      this.canManageAssignedPhases(actor) &&
+      projectVisibleToEmployee(current, actor.employeeId)
+    ) {
+      assertPhasePayload(body.phases);
+      const phases = sanitizeProjectPhases(body.phases, current.memberIds);
+      const row = await this.prisma.workProject.update({
+        where: { id },
+        data: {
+          phases: phases as unknown as Prisma.InputJsonValue,
+          updatedBy: actor.userId,
+          version: { increment: 1 },
+        },
+      });
+      return this.mapProject(row);
+    }
+
+    throw new ForbiddenException("Only managers can edit projects");
   }
 
   async uploadProjectPdf(
@@ -438,15 +459,24 @@ export class WorkProjectsService {
     };
   }
 
-  private assertCanManage(actor: Actor) {
-    if (actor.role !== "employee") return;
+  private canFullyManageProjects(actor: Actor) {
+    if (actor.role !== "employee") return true;
     const permissions = actor.permissions ?? [];
-    if (
+    return (
       permissions.includes("tasks.assign") ||
       permissions.includes("tasks.editOthers")
-    ) {
-      return;
-    }
+    );
+  }
+
+  private canManageAssignedPhases(actor: Actor) {
+    if (actor.role !== "employee") return true;
+    return (actor.permissions ?? []).includes(
+      "tasks.manageAssignedProjectPhases"
+    );
+  }
+
+  private assertCanManage(actor: Actor) {
+    if (this.canFullyManageProjects(actor)) return;
     throw new ForbiddenException("Only managers can edit projects");
   }
 

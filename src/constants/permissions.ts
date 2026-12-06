@@ -72,6 +72,11 @@ export const PERMISSION_CATALOG = [
   { id: "tasks.deleteTeam", module: "tasks", employeeDefault: false },
   { id: "tasks.deleteOthers", module: "tasks", employeeDefault: false },
   { id: "tasks.assign", module: "tasks", employeeDefault: false },
+  {
+    id: "tasks.manageAssignedProjectPhases",
+    module: "tasks",
+    employeeDefault: false,
+  },
   { id: "tasks.manageMeetings", module: "tasks", employeeDefault: true },
 
   // Targets
