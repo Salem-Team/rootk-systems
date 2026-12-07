@@ -4,16 +4,10 @@ export const SYSTEM_ADMIN_USER_ID = "usr_admin_001";
 export const SYSTEM_ADMIN_EMAIL = "salem@owner.rootk-eg.com";
 
 /**
- * All emails that sign in as the canonical system admin (Mohamed Salem).
- * Current prod login is salem@owner.rootk-eg.com. Older aliases stay so
- * resolveLoginEmails / protected checks still recognize legacy accounts.
+ * Login emails for the canonical system admin (Mohamed Salem).
+ * Only the current prod email is accepted — legacy addresses are not aliases.
  */
-export const SYSTEM_ADMIN_EMAIL_ALIASES = [
-  SYSTEM_ADMIN_EMAIL,
-  "admin@rootksystems.com",
-  "admin@rootk.systems",
-  "salem@rootk.systems",
-] as const;
+export const SYSTEM_ADMIN_EMAIL_ALIASES = [SYSTEM_ADMIN_EMAIL] as const;
 
 export function normalizeEmail(email: string | null | undefined): string {
   return (email ?? "").trim().toLowerCase();

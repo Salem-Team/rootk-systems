@@ -270,11 +270,40 @@ export async function updateEmployeeStatus(
       throw new ValidationError("Invalid employee status", parsed.error.flatten());
     }
 
+    const { isProtectedAdminAccount } = await import(
+      "@/lib/protected-accounts"
+    );
+    const existing = await employeeRepository.findById(id);
+    if (!existing) throw new NotFoundError("Employee not found");
+    if (
+      parsed.data.status === "inactive" &&
+      isProtectedAdminAccount({
+        employeeId: existing.id,
+        email: existing.email,
+      })
+    ) {
+      throw new ForbiddenError("The system admin account cannot be disabled");
+    }
+
     const updated = await employeeRepository.mutate(id, (current) =>
       touchEntity(current, getSessionUserId(), { status: parsed.data.status })
     );
 
     if (!updated) throw new NotFoundError("Employee not found");
+
+    const { userRepository } = await import("@/repositories");
+    const linked = await userRepository.findLinkedToEmployee(
+      updated.id,
+      updated.email
+    );
+    const loginActive = parsed.data.status !== "inactive";
+    for (const account of linked) {
+      if (account.isActive === loginActive) continue;
+      await userRepository.mutate(account.id, (current) =>
+        touchEntity(current, getSessionUserId(), { isActive: loginActive })
+      );
+    }
+
     const { notifyEmployeeStatusChanged } = await import(
       "@/services/notification.service"
     );

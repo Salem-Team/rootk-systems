@@ -24,8 +24,13 @@ import {
 } from "@/components/employees/profile-data";
 import { useEmployeeProfileExtras } from "@/hooks/use-employee-profile-extras";
 import { useTranslation } from "@/hooks/use-translation";
+import { AppRole } from "@/constants/roles";
+import { useHasPermission } from "@/hooks/use-permission";
 import { isProtectedAdminAccount } from "@/lib/protected-accounts";
-import { deleteEmployee } from "@/services/employees.service";
+import {
+  deleteEmployee,
+  updateEmployeeStatus,
+} from "@/services/employees.service";
 import {
   getWorkEmployeeIdFromUser,
   useSessionStore,
@@ -56,9 +61,12 @@ export function EmployeeProfileDrawer({
   const { t } = useTranslation();
   const reduceMotion = useReducedMotion();
   const sessionUser = useSessionStore((s) => s.user);
+  const role = useSessionStore((s) => s.role);
+  const canChangeStatus = useHasPermission("employees.changeStatus");
   const [tab, setTab] = useState("overview");
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [togglingAccount, setTogglingAccount] = useState(false);
 
   const extras = useEmployeeProfileExtras(employee);
 
@@ -89,6 +97,37 @@ export function EmployeeProfileDrawer({
       employeeId: employee?.id,
       email: employee?.email,
     });
+  const canToggleAccount =
+    role === AppRole.admin &&
+    canChangeStatus &&
+    Boolean(employee) &&
+    Boolean(onEmployeeUpdated) &&
+    !isSelf &&
+    !isProtectedAdminAccount({
+      employeeId: employee?.id,
+      email: employee?.email,
+    });
+
+  async function handleToggleAccount() {
+    if (!employee || !onEmployeeUpdated || !canToggleAccount) return;
+    const nextStatus = employee.status === "inactive" ? "active" : "inactive";
+    setTogglingAccount(true);
+    try {
+      const res = await updateEmployeeStatus(employee.id, nextStatus);
+      if (!res.success) {
+        toast.error(res.message ?? t("common.error"));
+        return;
+      }
+      onEmployeeUpdated(res.data);
+      toast.success(
+        nextStatus === "inactive"
+          ? t("employees.accountDisabled")
+          : t("employees.accountEnabled")
+      );
+    } finally {
+      setTogglingAccount(false);
+    }
+  }
 
   async function handleDelete() {
     if (!employee || !onDeleted) return;
@@ -170,6 +209,12 @@ export function EmployeeProfileDrawer({
                           ? () => setConfirmDeleteOpen(true)
                           : undefined
                       }
+                      onToggleAccount={
+                        canToggleAccount
+                          ? () => void handleToggleAccount()
+                          : undefined
+                      }
+                      togglingAccount={togglingAccount}
                     />
 
                     <Tabs value={tab} onValueChange={setTab} className="w-full">

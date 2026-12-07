@@ -1,7 +1,17 @@
 "use client";
 
-import { CalendarDays, MapPin, MessageSquare, Pencil, Phone, Trash2 } from "lucide-react";
+import {
+  CalendarDays,
+  MapPin,
+  MessageSquare,
+  Pencil,
+  Phone,
+  ShieldOff,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DepartmentBadge } from "@/components/employees/department-badge";
 import { EmployeePerformanceButton } from "@/components/employees/employee-performance-dialog";
@@ -21,14 +31,19 @@ export function EmployeeProfileHeader({
   workMode,
   onEdit,
   onDelete,
+  onToggleAccount,
+  togglingAccount = false,
 }: {
   employee: Employee;
   employmentType: EmploymentType;
   workMode: WorkMode;
   onEdit?: () => void;
   onDelete?: () => void;
+  onToggleAccount?: () => void;
+  togglingAccount?: boolean;
 }) {
   const { t } = useTranslation();
+  const accountDisabled = employee.status === "inactive";
 
   return (
     <div className="space-y-4 border-b border-border pb-5">
@@ -56,6 +71,11 @@ export function EmployeeProfileHeader({
           <div className="flex flex-wrap items-center gap-1.5">
             <DepartmentBadge department={employee.department} />
             <StatusBadge status={employee.status} />
+            {accountDisabled ? (
+              <Badge variant="danger" className="h-5">
+                {t("employees.accountDisabledBadge")}
+              </Badge>
+            ) : null}
             <span className="inline-flex items-center rounded-md border border-border bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
               {t(`employees.employment.${employmentType}`)}
             </span>
@@ -101,6 +121,29 @@ export function EmployeeProfileHeader({
           <Pencil className="h-3.5 w-3.5" />
           {t("employees.actionEdit")}
         </Button>
+        {onToggleAccount ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={togglingAccount}
+            onClick={onToggleAccount}
+            className={
+              accountDisabled
+                ? "border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300"
+                : "border-amber-500/40 text-amber-800 hover:bg-amber-500/10 dark:text-amber-200"
+            }
+          >
+            {accountDisabled ? (
+              <ShieldCheck className="h-3.5 w-3.5" />
+            ) : (
+              <ShieldOff className="h-3.5 w-3.5" />
+            )}
+            {accountDisabled
+              ? t("employees.actionEnableAccount")
+              : t("employees.actionDisableAccount")}
+          </Button>
+        ) : null}
         {onDelete ? (
           <Button
             type="button"

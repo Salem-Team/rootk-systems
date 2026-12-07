@@ -11,6 +11,7 @@ import { mapEmployee, parseDate } from "../common/mappers";
 import { hashPassword } from "../auth/password.util";
 import { userHasPermission } from "../common/permissions";
 import type { JwtPayload } from "../common/decorators/current-user";
+import { isProtectedAdminAccount } from "../common/protected-accounts";
 import { withAdminVisiblePassword } from "../common/user-password-preview";
 import {
   parseWhatsappAccountsInput,
@@ -19,10 +20,45 @@ import {
 import { assertOptionalPassword } from "./employees-validators";
 import { resolveManagerAssignment } from "./employees-manager";
 
+function loginActiveForStatus(status: EmployeeStatus | string): boolean {
+  return status !== "inactive";
+}
+
 /** Employee update flow, including keeping the linked login account in sync. */
 @Injectable()
 export class EmployeesUpdateService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private async syncLinkedLoginAccess(
+    companyId: string,
+    employeeId: string,
+    actorId: string,
+    status: EmployeeStatus | string
+  ) {
+    const linkedUser = await this.prisma.user.findFirst({
+      where: { companyId, employeeId, deletedAt: null },
+    });
+    if (!linkedUser) return;
+
+    const nextActive = loginActiveForStatus(status);
+    if (linkedUser.isActive === nextActive) return;
+
+    await this.prisma.user.update({
+      where: { id: linkedUser.id },
+      data: {
+        isActive: nextActive,
+        updatedBy: actorId,
+        version: { increment: 1 },
+      },
+    });
+
+    if (!nextActive) {
+      await this.prisma.refreshToken.updateMany({
+        where: { userId: linkedUser.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }
+  }
 
   async update(
     companyId: string,
@@ -83,9 +119,11 @@ export class EmployeesUpdateService {
       },
     });
     if (linkedUser) {
+      const nextStatus = (body.status as EmployeeStatus | undefined) ?? row.status;
       const userPatch: Prisma.UserUpdateInput = {
         updatedBy: actorId,
         version: { increment: 1 },
+        isActive: loginActiveForStatus(nextStatus),
       };
       if (nextEmail) userPatch.email = nextEmail.toLowerCase();
       if (nextName) {
@@ -109,7 +147,7 @@ export class EmployeesUpdateService {
         where: { id: linkedUser.id },
         data: userPatch,
       });
-      if (password) {
+      if (password || !loginActiveForStatus(nextStatus)) {
         await this.prisma.refreshToken.updateMany({
           where: { userId: linkedUser.id, revokedAt: null },
           data: { revokedAt: new Date() },
@@ -131,6 +169,24 @@ export class EmployeesUpdateService {
     });
     if (!current) throw new NotFoundException("Employee not found");
 
+    if (
+      status === "inactive" &&
+      isProtectedAdminAccount({
+        employeeId: current.id,
+        email: current.email,
+      })
+    ) {
+      throw new ForbiddenException("The system admin account cannot be disabled");
+    }
+
+    if (
+      status !== "active" &&
+      status !== "inactive" &&
+      status !== "on_leave"
+    ) {
+      throw new BadRequestException("Invalid employee status");
+    }
+
     const row = await this.prisma.employee.update({
       where: { id },
       data: {
@@ -139,6 +195,7 @@ export class EmployeesUpdateService {
         version: { increment: 1 },
       },
     });
+    await this.syncLinkedLoginAccess(companyId, id, actorId, row.status);
     return mapEmployee(row);
   }
 
