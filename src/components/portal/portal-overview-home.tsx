@@ -56,7 +56,7 @@ export function OverviewHome({
         variants={staggerContainer}
         initial={false}
         animate="visible"
-        className="hidden grid-cols-2 gap-3 sm:grid xl:grid-cols-4"
+        className="hidden grid-cols-2 gap-3 xl:grid xl:grid-cols-4"
       >
         <motion.div variants={fadeInUp}>
           <KpiCard

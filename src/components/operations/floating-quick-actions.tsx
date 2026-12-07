@@ -89,8 +89,8 @@ export function FloatingQuickActions({
   return (
     <div
       className={cn(
-        "pointer-events-none fixed bottom-[var(--mobile-fab-bottom)] end-3 z-30 flex-col items-end gap-2 lg:bottom-8 lg:end-8",
-        variant === "employee" ? "hidden lg:flex" : "flex"
+        "pointer-events-none fixed bottom-[var(--mobile-fab-bottom)] end-3 z-30 flex-col items-end gap-2 sm:end-4 xl:bottom-8 xl:end-8",
+        variant === "employee" ? "hidden xl:flex" : "flex"
       )}
     >
       <AnimatePresence>

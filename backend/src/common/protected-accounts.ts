@@ -1,16 +1,17 @@
 /** Canonical system admin — never hard-delete. */
 export const SYSTEM_ADMIN_EMPLOYEE_ID = "emp_admin_001";
 export const SYSTEM_ADMIN_USER_ID = "usr_admin_001";
-export const SYSTEM_ADMIN_EMAIL = "admin@rootk.systems";
+export const SYSTEM_ADMIN_EMAIL = "salem@owner.rootk-eg.com";
 
 /**
  * All emails that sign in as the canonical system admin (Mohamed Salem).
- * Prod historically used admin@rootksystems.com (no dot); local seed uses
- * admin@rootk.systems; salem@rootk.systems is the local mock admin email.
+ * Current prod login is salem@owner.rootk-eg.com. Older aliases stay so
+ * resolveLoginEmails / protected checks still recognize legacy accounts.
  */
 export const SYSTEM_ADMIN_EMAIL_ALIASES = [
   SYSTEM_ADMIN_EMAIL,
   "admin@rootksystems.com",
+  "admin@rootk.systems",
   "salem@rootk.systems",
 ] as const;
 

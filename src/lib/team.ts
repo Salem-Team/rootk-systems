@@ -82,6 +82,8 @@ export function canAssignToTeam(
   if (actor.role === "admin") return true;
   if (!actor.employeeId || assigneeIds.length === 0) return false;
   const allowed = new Set(directReportIds(actor.employeeId, roster));
+  // Team leads may include themselves on assigned work.
+  allowed.add(actor.employeeId);
   return assigneeIds.every((id) => allowed.has(id));
 }
 

@@ -321,6 +321,10 @@ function main() {
     "manager can assign report"
   );
   assert(
+    canAssignToTeam({ role: "employee", employeeId: "mgr" }, ["mgr", "a"], roster),
+    "manager can include self with reports"
+  );
+  assert(
     !canAssignToTeam({ role: "employee", employeeId: "mgr" }, ["c"], roster),
     "manager cannot assign outsider"
   );

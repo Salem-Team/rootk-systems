@@ -44,7 +44,7 @@ export function EmployeeOverviewHero({
       variants={staggerFast}
       initial={reduceMotion ? false : "hidden"}
       animate="visible"
-      className="lg:hidden"
+      className="xl:hidden"
       aria-label={t("employeeHome.heroLabel")}
     >
       <motion.div

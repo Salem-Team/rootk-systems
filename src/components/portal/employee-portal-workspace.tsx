@@ -43,12 +43,12 @@ export function EmployeePortalWorkspace() {
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-6">
-        <aside className="lg:sticky lg:top-20 lg:self-start">
+      <div className="grid gap-3 sm:gap-4 xl:grid-cols-[232px_minmax(0,1fr)] xl:gap-6">
+        <aside className="min-w-0 xl:sticky xl:top-20 xl:self-start">
           <PortalSectionNav active={section} onChange={changeSection} />
         </aside>
 
-        <div className="min-w-0">
+        <div className="min-w-0 max-w-full">
           <AnimatePresence mode="wait">
             <motion.div
               key={section}

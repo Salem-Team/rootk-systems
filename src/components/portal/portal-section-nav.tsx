@@ -93,6 +93,7 @@ export function PortalSectionNav({
   const { t } = useTranslation();
   const [sheetOpen, setSheetOpen] = useState(false);
   const activeItem = ITEM_MAP[active];
+  const ActiveIcon = activeItem.icon;
 
   const grouped = useMemo(
     () =>
@@ -110,62 +111,64 @@ export function PortalSectionNav({
 
   return (
     <>
-      <div className="sticky top-[var(--chrome-sticky-top)] z-20 -mx-3 border-b border-border/50 bg-background/94 px-3 py-2 backdrop-blur-xl sm:-mx-4 sm:px-4 lg:hidden">
+      {/* Phone / tablet / mid desktop: scroll chips (sidebar appears at xl) */}
+      <div className="sticky top-[var(--chrome-sticky-top)] z-20 min-w-0 max-w-full overflow-hidden border-b border-border/50 bg-background/94 py-2 backdrop-blur-xl xl:hidden">
         <div
-          className="grid grid-cols-5 gap-1"
+          className="flex min-w-0 items-center gap-1.5"
           role="tablist"
           aria-label={t("portal.navLabel")}
         >
-          {MOBILE_QUICK.map((id) => {
-            const item = ITEM_MAP[id];
-            const Icon = item.icon;
-            const isActive = active === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => select(id)}
-                className={cn(
-                  "flex min-h-[3.6rem] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1.5 text-[10px] font-semibold leading-tight transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  isActive
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "bg-muted/45 text-muted-foreground hover:bg-muted hover:text-foreground"
-                )}
-              >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden />
-                <span className="line-clamp-2 w-full text-center leading-[1.15]">
-                  {t(item.labelKey)}
+          <div className="scroll-x flex min-w-0 flex-1 gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {MOBILE_QUICK.map((id) => {
+              const item = ITEM_MAP[id];
+              const Icon = item.icon;
+              const isActive = active === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => select(id)}
+                  className={cn(
+                    "inline-flex min-h-11 shrink-0 touch-manipulation items-center gap-1.5 rounded-xl px-2.5 text-[12px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3",
+                    isActive
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "bg-muted/55 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  )}
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                  <span className="max-w-[5.75rem] truncate sm:max-w-[7rem]">
+                    {t(item.labelKey)}
+                  </span>
+                </button>
+              );
+            })}
+            {!MOBILE_QUICK.includes(active) ? (
+              <span className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-primary/12 px-2.5 text-[12px] font-semibold text-primary sm:px-3">
+                <ActiveIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                <span className="max-w-[5.75rem] truncate sm:max-w-[7rem]">
+                  {t(activeItem.labelKey)}
                 </span>
-              </button>
-            );
-          })}
+              </span>
+            ) : null}
+          </div>
+
           <button
             type="button"
             onClick={() => setSheetOpen(true)}
-            className={cn(
-              "flex min-h-[3.6rem] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1.5 text-[10px] font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              !MOBILE_QUICK.includes(active)
-                ? "bg-primary/12 text-primary"
-                : "border border-border/70 bg-card text-foreground"
-            )}
+            className="flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-xl border border-border/80 bg-card text-foreground shadow-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-haspopup="dialog"
             aria-expanded={sheetOpen}
             aria-label={t("portal.allSections")}
           >
-            <LayoutGrid className="h-4 w-4 shrink-0" aria-hidden />
-            <span className="line-clamp-2 w-full text-center leading-[1.15]">
-              {!MOBILE_QUICK.includes(active)
-                ? t(activeItem.labelKey)
-                : t("portal.allSections")}
-            </span>
+            <LayoutGrid className="h-4 w-4" aria-hidden />
           </button>
         </div>
       </div>
 
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent className="flex max-w-[min(100%,22rem)] flex-col gap-0 overflow-hidden p-0 lg:hidden">
+        <SheetContent className="flex max-w-[min(100%,22rem)] flex-col gap-0 overflow-hidden p-0 xl:hidden">
           <SheetHeader className="border-b border-border/60 px-5 py-4">
             <SheetTitle>{t("portal.navTitle")}</SheetTitle>
             <SheetDescription>{t("portal.navLabel")}</SheetDescription>
@@ -215,10 +218,10 @@ export function PortalSectionNav({
         </SheetContent>
       </Sheet>
 
-      {/* Desktop sidebar */}
+      {/* Wide desktop sidebar */}
       <nav
         aria-label={t("portal.navLabel")}
-        className="surface-panel hidden overflow-hidden lg:block"
+        className="surface-panel hidden overflow-hidden xl:block"
       >
         <div className="border-b border-border/60 px-4 py-3">
           <p className="section-label text-primary/70">{t("portal.controlCenter")}</p>

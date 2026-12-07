@@ -79,14 +79,14 @@ export function TaskBoardWidget() {
       title={t("ops.tasksTitle")}
       description={t("ops.tasksDesc")}
       actions={
-        <div className="-mx-1 scroll-x flex max-w-full gap-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="-mx-1 scroll-x flex max-w-[min(100%,18rem)] gap-1 px-1 sm:max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {(["all", "todo", "in_progress", "completed"] as const).map((f) => (
             <Button
               key={f}
               type="button"
               size="sm"
               variant={filter === f ? "default" : "ghost"}
-              className="h-7 shrink-0 px-2 text-[11px]"
+              className="h-8 shrink-0 px-2.5 text-[11px] sm:h-7 sm:px-2"
               onClick={() => setFilter(f)}
             >
               {f === "all"
@@ -99,14 +99,21 @@ export function TaskBoardWidget() {
         </div>
       }
     >
-      <div className="grid gap-3 lg:grid-cols-3">
+      <div
+        className={cn(
+          "grid min-w-0 gap-3",
+          filter === "all"
+            ? "grid-cols-1 md:grid-cols-2 2xl:grid-cols-3"
+            : "grid-cols-1"
+        )}
+      >
         {columns.map((col) => {
           const items = visible.filter((x) => x.status === col.id);
           if (filter !== "all" && filter !== col.id) return null;
           return (
             <div
               key={col.id}
-              className="rounded-xl border border-border/60 bg-muted/15 p-2.5"
+              className="min-w-0 rounded-xl border border-border/60 bg-muted/15 p-2 sm:p-2.5"
             >
               <p className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                 {col.label} · {items.length}
@@ -128,7 +135,7 @@ export function TaskBoardWidget() {
                         initial={false}
                         exit={{ opacity: 0, scale: 0.96 }}
                         className={cn(
-                          "rounded-lg border border-border/70 bg-card px-3 py-2.5 shadow-sm",
+                          "rounded-lg border border-border/70 bg-card px-2.5 py-2.5 shadow-sm sm:px-3",
                           task.status === "completed" && "opacity-70"
                         )}
                       >
@@ -139,23 +146,23 @@ export function TaskBoardWidget() {
                             className="flex min-w-0 flex-1 items-start gap-2 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             aria-label={t("ops.cycleTaskStatus")}
                           >
-                            <span className="mt-0.5 text-primary">
+                            <span className="mt-0.5 shrink-0 text-primary">
                               {task.status === "completed" ? (
                                 <Check className="h-3.5 w-3.5" aria-hidden />
                               ) : (
                                 <Circle className="h-3.5 w-3.5" aria-hidden />
                               )}
                             </span>
-                            <span className="min-w-0">
+                            <span className="min-w-0 flex-1">
                               <span
                                 className={cn(
-                                  "block text-[13px] font-medium",
+                                  "block break-words text-[13px] font-medium leading-snug",
                                   task.status === "completed" && "line-through"
                                 )}
                               >
                                 <BidiText text={task.title} />
                               </span>
-                              <span className="mt-1 flex flex-wrap gap-1">
+                              <span className="mt-1.5 flex flex-wrap gap-1">
                                 <Badge
                                   variant={PRIORITY_VARIANT[task.priority]}
                                   className="h-5"
@@ -171,7 +178,7 @@ export function TaskBoardWidget() {
                           </button>
                         </div>
                         {task.tag ? (
-                          <p className="mt-1.5 text-[10px] text-muted-foreground">
+                          <p className="mt-1.5 truncate text-[10px] text-muted-foreground">
                             {task.tag}
                           </p>
                         ) : null}

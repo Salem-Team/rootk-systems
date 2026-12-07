@@ -65,8 +65,8 @@ export function EmployeeDailyWorkspace({
         <p className="text-sm text-muted-foreground">{t("ops.dailyDesc")}</p>
       </div>
 
-      {/* Mobile: check-in first (uninterrupted), then scrolling tabs */}
-      <div className="space-y-4 lg:hidden">
+      {/* Phone / tablet / mid desktop: check-in first, then tabbed sections */}
+      <div className="space-y-4 xl:hidden">
         <CheckInPanel />
 
         <Tabs value={mobileTab} onValueChange={setMobileTab} className="space-y-4">
@@ -82,7 +82,7 @@ export function EmployeeDailyWorkspace({
                 key={value}
                 value={value}
                 className={cn(
-                  "min-h-10 rounded-lg px-1 text-[11px] font-semibold transition-all sm:min-h-11 sm:rounded-xl sm:text-[12px]",
+                  "min-h-10 rounded-lg px-1 text-[11px] font-semibold transition-all sm:min-h-11 sm:rounded-xl sm:px-2 sm:text-[12px]",
                   "data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md"
                 )}
               >
@@ -94,7 +94,7 @@ export function EmployeeDailyWorkspace({
           <TabsContent value="today" className="mt-0 space-y-3">
             <DailyChecklistWidget />
           </TabsContent>
-          <TabsContent value="work" className="mt-0 space-y-3">
+          <TabsContent value="work" className="mt-0 min-w-0 space-y-3">
             <TaskBoardWidget />
             <MeetingsWidget />
             <GoalsWidget />
@@ -115,15 +115,16 @@ export function EmployeeDailyWorkspace({
         </Tabs>
       </div>
 
-      <div className="hidden gap-4 lg:grid xl:grid-cols-12">
-        <div className="space-y-4 xl:col-span-8">
+      {/* Wide desktop: primary work column + side pulse */}
+      <div className="hidden gap-4 xl:grid xl:grid-cols-12 2xl:gap-6">
+        <div className="min-w-0 space-y-4 xl:col-span-8">
           <CheckInPanel />
           <TaskBoardWidget />
           <MeetingsWidget />
           <ActivityCenterWidget />
         </div>
 
-        <div className="space-y-4 xl:col-span-4">
+        <div className="min-w-0 space-y-4 xl:col-span-4">
           <DailyChecklistWidget />
           <GoalsWidget />
           <NotificationCenterWidget />
