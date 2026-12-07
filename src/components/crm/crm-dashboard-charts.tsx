@@ -142,9 +142,6 @@ export function CrmDashboardCharts({
             <h3 className="text-[0.95rem] font-semibold tracking-tight">
               {t("crm.dashboard.leadsByStage")}
             </h3>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              {t("crm.dashboard.leadsByStageDesc")}
-            </p>
           </div>
           <div className="chart-frame panel-body">
             {stages.length === 0 ? (
@@ -210,9 +207,6 @@ export function CrmDashboardCharts({
             <h3 className="text-[0.95rem] font-semibold tracking-tight">
               {t("crm.dashboard.leadsTrend")}
             </h3>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              {t("crm.dashboard.leadsTrendDesc")}
-            </p>
           </div>
           <div className="chart-frame panel-body">
             {trendData.length === 0 ? (
@@ -282,9 +276,6 @@ export function CrmDashboardCharts({
             <h3 className="text-[0.95rem] font-semibold tracking-tight">
               {t("crm.dashboard.feedbackReasons")}
             </h3>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              {t("crm.dashboard.feedbackReasonsDesc")}
-            </p>
           </div>
           <div className="chart-frame panel-body">
             {reasons.length === 0 ? (
@@ -343,9 +334,6 @@ export function CrmDashboardCharts({
             <h3 className="text-[0.95rem] font-semibold tracking-tight">
               {t("crm.dashboard.salesPerformance")}
             </h3>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              {t("crm.dashboard.salesPerformanceDesc")}
-            </p>
           </div>
           <div className="chart-frame panel-body">
             {sales.length === 0 ? (

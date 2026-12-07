@@ -103,9 +103,6 @@ export function CrmWebsiteAutoLeadPanel({
           <h2 className="text-sm font-semibold tracking-tight">
             {t("crm.autoLead.title")}
           </h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {t("crm.autoLead.description")}
-          </p>
           <p className="mt-1 text-[12px] text-muted-foreground">
             {t("crm.autoLead.effectiveFrom", { date: config.effectiveFrom })}
             {config.employeeIds.length > 0

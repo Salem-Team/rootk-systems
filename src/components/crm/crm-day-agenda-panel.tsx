@@ -146,9 +146,6 @@ export function CrmDayAgendaPanel({
             <h2 className="text-[15px] font-semibold tracking-tight sm:text-base">
               {t("crm.agenda.title")}
             </h2>
-            <p className="mt-0.5 line-clamp-2 text-[12px] leading-relaxed text-muted-foreground sm:text-[13px]">
-              {t("crm.agenda.description")}
-            </p>
             <p className="mt-1.5 text-[13px] font-semibold text-foreground">
               {format(selected, "EEEE d MMMM", { locale: dfLocale })}
             </p>

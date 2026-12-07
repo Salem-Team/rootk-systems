@@ -113,9 +113,6 @@ export function CrmFeedbackPanel({
           <h2 className="text-sm font-semibold tracking-tight">
             {t("crm.feedback.reasonsChart")}
           </h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {t("crm.feedback.reasonsChartDesc")}
-          </p>
         </div>
         <div className="panel-body h-[220px] sm:h-[240px]">
           {localReasons.length === 0 ? (

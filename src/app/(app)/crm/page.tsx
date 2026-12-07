@@ -145,8 +145,6 @@ export default function CrmPage() {
       <PageHeader
         eyebrow={t("crm.page.eyebrow")}
         title={t("crm.page.title")}
-        description={t("crm.page.description")}
-        className="[&_.type-subtitle]:hidden sm:[&_.type-subtitle]:block"
         mobileActionsClassName="flex-col [&_button]:w-full [&_button]:flex-none [&_button]:min-w-0"
         actions={
           <div className="flex flex-wrap items-center gap-2">

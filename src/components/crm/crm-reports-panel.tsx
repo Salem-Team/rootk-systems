@@ -98,9 +98,6 @@ export function CrmReportsPanel({
         <h2 className="text-sm font-semibold tracking-tight">
           {t("crm.reports.title")}
         </h2>
-        <p className="mt-0.5 text-sm text-muted-foreground">
-          {t("crm.reports.description")}
-        </p>
       </div>
 
       <CrmDashboardFiltersBar
@@ -117,9 +114,6 @@ export function CrmReportsPanel({
           <h3 className="text-[0.95rem] font-semibold tracking-tight">
             {t("crm.reports.conversionSummary")}
           </h3>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {t("crm.reports.conversionSummaryDesc")}
-          </p>
         </div>
         <div className="grid gap-2 p-4 sm:grid-cols-5">
           {[
@@ -246,9 +240,6 @@ export function CrmReportsPanel({
             <h3 className="text-[0.95rem] font-semibold tracking-tight">
               {t("crm.performance.chartTitle")}
             </h3>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              {t("crm.reports.callsChartDesc")}
-            </p>
           </div>
           <div className="panel-body h-[260px]">
             {salesPerformance.length === 0 ? (
@@ -317,9 +308,6 @@ export function CrmReportsPanel({
           <h3 className="text-[0.95rem] font-semibold tracking-tight">
             {t("crm.performance.title")}
           </h3>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {t("crm.performance.description")}
-          </p>
         </div>
         {salesPerformance.length === 0 ? (
           <div className="p-6">

@@ -27,9 +27,6 @@ export function CrmStagesPanel({ className }: { className?: string }) {
           <h2 className="text-sm font-semibold tracking-tight">
             {t("crm.stages.title")}
           </h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {t("crm.stages.description")}
-          </p>
         </div>
         <Button type="button" size="sm" onClick={panel.openCreate}>
           <Plus className="me-1.5 h-3.5 w-3.5" />

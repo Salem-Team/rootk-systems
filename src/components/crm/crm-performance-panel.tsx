@@ -70,9 +70,6 @@ export function CrmPerformancePanel({
           <h2 className="text-sm font-semibold tracking-tight">
             {t("crm.performance.title")}
           </h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {t("crm.performance.description")}
-          </p>
         </div>
 
         {rows.length === 0 ? (

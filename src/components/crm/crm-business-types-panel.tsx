@@ -35,9 +35,6 @@ export function CrmBusinessTypesPanel({ className }: { className?: string }) {
           <h2 className="text-sm font-semibold tracking-tight">
             {t("crm.businessTypes.title")}
           </h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {t("crm.businessTypes.description")}
-          </p>
         </div>
         <Button type="button" size="sm" onClick={panel.openCreate}>
           <Plus className="me-1.5 h-3.5 w-3.5" />

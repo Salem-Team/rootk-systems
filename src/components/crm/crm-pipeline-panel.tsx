@@ -83,9 +83,6 @@ export function CrmPipelinePanel({
         <h2 className="text-sm font-semibold tracking-tight">
           {t("crm.pipeline.title")}
         </h2>
-        <p className="mt-0.5 text-sm text-muted-foreground">
-          {t("crm.pipeline.description")}
-        </p>
       </div>
 
       <div className="grid gap-3 md:hidden">

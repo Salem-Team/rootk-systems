@@ -77,9 +77,6 @@ export function CrmActivitiesPanel({
         <h2 className="text-sm font-semibold tracking-tight">
           {t("crm.activities.title")}
         </h2>
-        <p className="mt-0.5 text-sm text-muted-foreground">
-          {t("crm.activities.description")}
-        </p>
       </div>
 
       {page.total === 0 ? (

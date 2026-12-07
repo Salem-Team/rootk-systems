@@ -137,9 +137,6 @@ export function CrmInteractionBreakdownPanel({
           <h3 className="text-[0.95rem] font-semibold tracking-tight">
             {t("crm.interactions.summaryTitle")}
           </h3>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {t("crm.interactions.summaryDesc")}
-          </p>
         </div>
         <CrmInteractionSummaryCards totals={totals} onSelect={openSummary} />
         <div className="grid gap-2 border-t border-border/60 px-4 py-3 sm:grid-cols-2">
@@ -292,9 +289,6 @@ export function CrmInteractionBreakdownPanel({
               <h3 className="text-[0.95rem] font-semibold tracking-tight">
                 {t("crm.interactions.byClientTitle")}
               </h3>
-              <p className="mt-0.5 text-sm text-muted-foreground">
-                {t("crm.interactions.byClientDesc")}
-              </p>
             </div>
             {breakdown.byClient.length === 0 ? (
               <div className="p-6">

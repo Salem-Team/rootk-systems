@@ -73,9 +73,6 @@ export function CrmDelayPanel({
                 {t("crm.delay.count", { count: String(count) })}
               </p>
             </div>
-            <p className="mt-0.5 line-clamp-2 text-[12px] text-muted-foreground sm:text-[13px]">
-              {t("crm.delay.description")}
-            </p>
           </div>
         </div>
       </section>

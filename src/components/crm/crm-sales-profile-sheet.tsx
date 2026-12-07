@@ -120,7 +120,9 @@ export function CrmSalesProfileSheet({
           <SheetTitle>
             {profile?.employeeName ?? t("crm.salesProfile.title")}
           </SheetTitle>
-          <SheetDescription>{t("crm.performance.description")}</SheetDescription>
+          <SheetDescription className="sr-only">
+            {t("crm.salesProfile.title")}
+          </SheetDescription>
         </SheetHeader>
 
         {loading ? (
