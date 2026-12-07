@@ -4437,7 +4437,8 @@ export const ar: TranslationKeys = {
     },
     activities: {
       title: "النشاطات الأخيرة",
-      description: "آخر الإجراءات على عملاء إدارة العملاء.",
+      description:
+        "سجل دائم لكل الإجراءات على العملاء — من غير حذف، مع تصفّح بالصفحات.",
       by: "بواسطة",
       onLead: "على",
     },

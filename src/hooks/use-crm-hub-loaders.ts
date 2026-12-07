@@ -2,9 +2,11 @@ import { useCallback } from "react";
 import {
   ensureCrmDashboard,
   ensureCrmList,
+  ensurePaginatedActivities,
   ensurePaginatedLeads,
   ensureSalesPerformance,
 } from "@/lib/crm-normalize";
+import type { ListPageSize } from "@/lib/list-pagination";
 import { getWorkforceEmployees } from "@/services/employees.service";
 import {
   getCrmActivities,
@@ -24,11 +26,11 @@ import type {
   CrmDashboardFilters,
   CrmFeedbackType,
   CrmLead,
-  CrmLeadActivity,
   CrmLeadFeedback,
   CrmLeadFilters,
   CrmSalesPerformanceRow,
   CrmStage,
+  PaginatedActivities,
   PaginatedLeads,
 } from "@/types/crm";
 
@@ -52,7 +54,9 @@ interface UseCrmHubLoadersArgs {
   setPipelineLeads: (v: CrmLead[]) => void;
   setLeadStageCounts: (v: CrmLeadStageCountsState | null) => void;
   setDelayCount: (v: number) => void;
-  setActivities: (v: CrmLeadActivity[]) => void;
+  activityPage: number;
+  activityPageSize: ListPageSize;
+  setActivitiesPage: (v: PaginatedActivities) => void;
   setActivityLeads: (v: CrmLead[]) => void;
   setFeedback: (v: CrmLeadFeedback[]) => void;
   setPerformance: (v: CrmSalesPerformanceRow[]) => void;
@@ -74,7 +78,9 @@ export function useCrmHubLoaders({
   setPipelineLeads,
   setLeadStageCounts,
   setDelayCount,
-  setActivities,
+  activityPage,
+  activityPageSize,
+  setActivitiesPage,
   setActivityLeads,
   setFeedback,
   setPerformance,
@@ -154,17 +160,25 @@ export function useCrmHubLoaders({
 
   const loadActivities = useCallback(async () => {
     const [actRes, leadsRes] = await Promise.all([
-      getCrmActivities(50),
+      getCrmActivities(activityPage, activityPageSize),
       getCrmLeads({ page: 1, pageSize: 100, recordType: "lead" }),
     ]);
-    if (actRes.success) setActivities(ensureCrmList(actRes.data));
-    else setActivities([]);
+    if (actRes.success) {
+      setActivitiesPage(ensurePaginatedActivities(actRes.data));
+    } else {
+      setActivitiesPage(ensurePaginatedActivities(null));
+    }
     if (leadsRes.success) {
       setActivityLeads(ensurePaginatedLeads(leadsRes.data).items);
     } else {
       setActivityLeads([]);
     }
-  }, [setActivities, setActivityLeads]);
+  }, [
+    activityPage,
+    activityPageSize,
+    setActivitiesPage,
+    setActivityLeads,
+  ]);
 
   const loadFeedback = useCallback(async () => {
     const [fbRes, leadsRes] = await Promise.all([

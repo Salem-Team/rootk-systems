@@ -4450,7 +4450,8 @@ export const en = {
     },
     activities: {
       title: "Recent activities",
-      description: "Latest actions across your CRM leads.",
+      description:
+        "Permanent log of CRM actions — nothing is deleted, with page browsing.",
       by: "by",
       onLead: "on",
     },

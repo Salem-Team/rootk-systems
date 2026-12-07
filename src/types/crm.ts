@@ -197,6 +197,8 @@ export interface CrmLeadActivity extends BaseEntity {
   actorEmployeeId: string | null;
   /** Resolved display name of the person who logged the event. */
   actorName?: string;
+  /** Lead display name when the feed includes soft-deleted leads. */
+  leadName?: string;
   occurredAt: string;
   /** Present when type is meeting. */
   meetingMode?: CrmMeetingMode | null;
@@ -309,6 +311,7 @@ export interface CrmLeadFilters {
 }
 
 export type PaginatedLeads = PaginatedResult<CrmLead>;
+export type PaginatedActivities = PaginatedResult<CrmLeadActivity>;
 
 export interface CrmStageCard {
   id: string;

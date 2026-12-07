@@ -12,6 +12,7 @@ import { format } from "date-fns";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CrmFeedbackForm } from "@/components/crm/crm-feedback-form";
 import { CrmLeadsBulkAdd } from "@/components/crm/crm-leads-bulk-add";
 import { CrmLeadsBulkBar } from "@/components/crm/crm-leads-bulk-bar";
 import { CrmLeadsFilters } from "@/components/crm/crm-leads-filters";
@@ -118,6 +119,14 @@ export function CrmLeadsPanel({
   const { t } = panel;
   const isCold = variant === "coldCalls";
   const [importOpen, setImportOpen] = useState(false);
+  const [actionLead, setActionLead] = useState<CrmLead | null>(null);
+  const [actionOpen, setActionOpen] = useState(false);
+
+  function openAddAction(lead: CrmLead) {
+    if (lead.deletedAt) return;
+    setActionLead(lead);
+    setActionOpen(true);
+  }
   const [exporting, setExporting] = useState(false);
   const filterCount = countBadgeFilters(filters, filterBadgeExclude);
   const showOwnerFilter = canFilterCrmByOwner({
@@ -376,10 +385,22 @@ export function CrmLeadsPanel({
         onAddLead={onAddLead}
         onRowClick={onRowClick}
         onViewHistory={onViewHistory}
+        onAddAction={openAddAction}
         onToggleAll={panel.toggleAll}
         onToggleOne={panel.toggleOne}
         onClearFilters={panel.clearFilters}
         onFiltersChange={onFiltersChange}
+      />
+
+      <CrmFeedbackForm
+        open={actionOpen}
+        onOpenChange={setActionOpen}
+        lead={actionLead}
+        stages={panel.safeStages}
+        feedbackTypes={feedbackTypes}
+        onSaved={() => {
+          onImported?.();
+        }}
       />
 
       {isCold ? (

@@ -15,9 +15,11 @@ import {
   ensureCrmList,
   ensureLeadFeedbackList,
   ensureLeadTimeline,
+  ensurePaginatedActivities,
 } from "@/lib/crm-normalize";
 import { emitCrmUpdated } from "@/lib/events";
 import { resolveAccountFullName } from "@/lib/user-display-name";
+import { paginateItems } from "@/lib/list-pagination";
 import {
   crmLeadActivityRepository,
   crmLeadFeedbackRepository,
@@ -35,7 +37,11 @@ import { simulateDelay } from "@/services/fake-api";
 import { notifyCrmFeedbackMentions } from "@/services/notify-crm.service";
 import { getSessionUserId, useSessionStore } from "@/stores/session-store";
 import type { ApiResponse } from "@/types";
-import type { CrmLeadActivity, CrmLeadFeedback } from "@/types/crm";
+import type {
+  CrmLeadActivity,
+  CrmLeadFeedback,
+  PaginatedActivities,
+} from "@/types/crm";
 import {
   actorEmployeeId,
   assertCap,
@@ -368,19 +374,22 @@ export async function getCrmFeedbackList(
 }
 
 export async function getCrmActivities(
-  limit = 50
-): Promise<ApiResponse<CrmLeadActivity[]>> {
+  page = 1,
+  pageSize = 20
+): Promise<ApiResponse<PaginatedActivities>> {
   if (isApiMode()) {
-    const res = await fetchCrmActivities(limit);
-    return { ...res, data: ensureCrmList<CrmLeadActivity>(res.data) };
+    const res = await fetchCrmActivities(page, pageSize);
+    return { ...res, data: ensurePaginatedActivities(res.data) };
   }
   try {
     await simulateDelay();
     assertCap("view");
     let items = await crmLeadActivityRepository.findAll();
+    const leads = await crmLeadRepository.findAll();
+    const leadNameById = new Map(leads.map((l) => [l.id, l.name]));
     const allowed = await resolveCrmOwnerIds();
     if (allowed !== null) {
-      const leads = await crmLeadRepository.findAll();
+      // Keep soft-deleted leads in the feed — activities are append-only history.
       const visible = new Set(
         leads
           .filter((l) => l.ownerEmployeeId && allowed.includes(l.ownerEmployeeId))
@@ -388,12 +397,14 @@ export async function getCrmActivities(
       );
       items = items.filter((a) => visible.has(a.leadId));
     }
-    return ok(
-      items
-        .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
-        .slice(0, limit)
-    );
+    const sorted = items
+      .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
+      .map((a) => ({
+        ...a,
+        leadName: leadNameById.get(a.leadId) ?? a.leadName,
+      }));
+    return ok(paginateItems(sorted, page, pageSize));
   } catch (error) {
-    return fromError(error, []);
+    return fromError(error, ensurePaginatedActivities(null));
   }
 }

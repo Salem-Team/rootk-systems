@@ -8,10 +8,12 @@ import { resolveDataAccessScope } from "@/constants/permissions";
 import {
   ensureCrmDashboard,
   ensureCrmList,
+  ensurePaginatedActivities,
   ensurePaginatedLeads,
   ensureSalesPerformance,
 } from "@/lib/crm-normalize";
 import { CRM_OPEN_LEAD_EVENT, CRM_UPDATED_EVENT } from "@/lib/events";
+import type { ListPageSize } from "@/lib/list-pagination";
 import { useSessionStore } from "@/stores/session-store";
 import type { Employee } from "@/types";
 import type {
@@ -20,11 +22,11 @@ import type {
   CrmDashboardFilters,
   CrmFeedbackType,
   CrmLead,
-  CrmLeadActivity,
   CrmLeadFeedback,
   CrmLeadFilters,
   CrmSalesPerformanceRow,
   CrmStage,
+  PaginatedActivities,
   PaginatedLeads,
 } from "@/types/crm";
 
@@ -76,7 +78,12 @@ export function useCrmHub() {
     total: number;
     byStage: Record<string, number>;
   } | null>(null);
-  const [activities, setActivities] = useState<CrmLeadActivity[]>([]);
+  const [activitiesPage, setActivitiesPage] = useState<PaginatedActivities>(
+    () => ensurePaginatedActivities(null)
+  );
+  const [activityPage, setActivityPage] = useState(1);
+  const [activityPageSize, setActivityPageSize] =
+    useState<ListPageSize>(20);
   const [feedback, setFeedback] = useState<CrmLeadFeedback[]>([]);
   const [performance, setPerformance] = useState<CrmSalesPerformanceRow[]>([]);
   const [activityLeads, setActivityLeads] = useState<CrmLead[]>([]);
@@ -166,7 +173,9 @@ export function useCrmHub() {
     setPipelineLeads,
     setLeadStageCounts,
     setDelayCount,
-    setActivities,
+    activityPage,
+    activityPageSize,
+    setActivitiesPage,
     setActivityLeads,
     setFeedback,
     setPerformance,
@@ -329,10 +338,19 @@ export function useCrmHub() {
     () => ensureCrmList<CrmLead>(pipelineLeads),
     [pipelineLeads]
   );
-  const safeActivities = useMemo(
-    () => ensureCrmList<CrmLeadActivity>(activities),
-    [activities]
+  const safeActivitiesPage = useMemo(
+    () => ensurePaginatedActivities(activitiesPage),
+    [activitiesPage]
   );
+
+  const setActivitiesPageNumber = useCallback((page: number) => {
+    setActivityPage(Math.max(1, page));
+  }, []);
+
+  const setActivitiesPageSizeStable = useCallback((size: ListPageSize) => {
+    setActivityPageSize(size);
+    setActivityPage(1);
+  }, []);
   const safeFeedback = useMemo(
     () => ensureCrmList<CrmLeadFeedback>(feedback),
     [feedback]
@@ -493,6 +511,9 @@ export function useCrmHub() {
     if (next === "businessTypes" && !canManageBusinessTypes) return;
     if (next === "reports" && !canViewReports) return;
     if (next === "performance" && !canViewPerformance) return;
+    if (next === "activities") {
+      setActivityPage(1);
+    }
     if (next === "leads") {
       setLeadsView("cards");
       setLeadFilters((prev) => ({
@@ -619,7 +640,9 @@ export function useCrmHub() {
     safeDashboard,
     safeLeadsPage,
     safePipelineLeads,
-    safeActivities,
+    safeActivitiesPage,
+    setActivitiesPageNumber,
+    setActivitiesPageSizeStable,
     safeFeedback,
     safePerformance,
     safeActivityLeads,

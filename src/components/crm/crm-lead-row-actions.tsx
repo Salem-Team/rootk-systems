@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactElement } from "react";
-import { History, MessageCircle, Phone } from "lucide-react";
+import { History, MessageCircle, Phone, Plus } from "lucide-react";
 import { CrmWhatsappSendDialog } from "@/components/crm/crm-whatsapp-send-dialog";
 import {
   DropdownMenu,
@@ -31,6 +31,8 @@ import type { CrmLead } from "@/types/crm";
 interface CrmLeadRowActionsProps {
   lead: CrmLead;
   onViewHistory: (lead: CrmLead) => void;
+  /** Opens the same Add Feedback / action dialog used inside the lead sheet. */
+  onAddAction?: (lead: CrmLead) => void;
   className?: string;
   /** Mobile cards use comfortable targets; desktop table stays compact. */
   density?: "comfortable" | "compact";
@@ -60,12 +62,15 @@ function ActionTip({
 export function CrmLeadRowActions({
   lead,
   onViewHistory,
+  onAddAction,
   className,
   density = "compact",
 }: CrmLeadRowActionsProps) {
   const { t } = useTranslation();
   const [whatsappOpen, setWhatsappOpen] = useState(false);
   const comfortable = density === "comfortable";
+  const deleted = Boolean(lead.deletedAt);
+  const canAddAction = Boolean(onAddAction) && !deleted;
   const btnSize = comfortable
     ? "h-11 w-11 rounded-xl"
     : "h-8 w-8 rounded-md max-lg:h-11 max-lg:w-11 max-lg:rounded-xl";
@@ -109,6 +114,27 @@ export function CrmLeadRowActions({
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
       >
+        {onAddAction ? (
+          <ActionTip label={t("crm.actions.addFeedback")}>
+            <button
+              type="button"
+              disabled={!canAddAction}
+              aria-label={t("crm.actions.addFeedback")}
+              className={cn(
+                actionBtnClass,
+                btnSize,
+                canAddAction &&
+                  "hover:bg-primary/10 hover:text-primary"
+              )}
+              onClick={() => {
+                if (canAddAction) onAddAction(lead);
+              }}
+            >
+              <Plus className={iconSize} aria-hidden />
+            </button>
+          </ActionTip>
+        ) : null}
+
         <ActionTip label={t("crm.nextAction.call")}>
           {callUrl || waUrl ? (
             <DropdownMenu>

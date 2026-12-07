@@ -419,12 +419,14 @@ export default function CrmPage() {
 
           {hub.tab === "activities" ? (
             <CrmActivitiesPanel
-              activities={hub.safeActivities}
+              page={hub.safeActivitiesPage}
               leads={hub.safeActivityLeads}
               employees={hub.safeEmployees}
               stages={hub.safeStages}
               loading={hub.loading}
               onLeadClick={(id) => hub.openViewLead(id)}
+              onPageChange={hub.setActivitiesPageNumber}
+              onPageSizeChange={hub.setActivitiesPageSizeStable}
             />
           ) : null}
 

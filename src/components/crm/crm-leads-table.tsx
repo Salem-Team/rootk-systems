@@ -52,6 +52,7 @@ interface CrmLeadsTableProps {
   onAddLead?: () => void;
   onRowClick: (lead: CrmLead) => void;
   onViewHistory?: (lead: CrmLead) => void;
+  onAddAction?: (lead: CrmLead) => void;
   onToggleAll: () => void;
   onToggleOne: (id: string) => void;
   onClearFilters: () => void;
@@ -72,6 +73,7 @@ export function CrmLeadsTable({
   onAddLead,
   onRowClick,
   onViewHistory,
+  onAddAction,
   onToggleAll,
   onToggleOne,
   onClearFilters,
@@ -310,6 +312,7 @@ export function CrmLeadsTable({
                     <CrmLeadRowActions
                       lead={lead}
                       onViewHistory={openHistory}
+                      onAddAction={onAddAction}
                       density="comfortable"
                     />
                   </div>
@@ -482,6 +485,7 @@ export function CrmLeadsTable({
                   <CrmLeadRowActions
                     lead={lead}
                     onViewHistory={openHistory}
+                    onAddAction={onAddAction}
                   />
                 </DataTableCell>
               </DataTableRow>

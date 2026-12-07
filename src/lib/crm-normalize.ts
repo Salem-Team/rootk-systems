@@ -7,6 +7,7 @@ import type {
   CrmLeadFeedback,
   CrmSalesPerformanceRow,
   CrmSalesProfile,
+  PaginatedActivities,
   PaginatedLeads,
 } from "@/types/crm";
 
@@ -34,6 +35,19 @@ export function emptyPaginatedLeads(
   page = 1,
   pageSize = 20
 ): PaginatedLeads {
+  return {
+    items: [],
+    total: 0,
+    page,
+    pageSize,
+    totalPages: 1,
+  };
+}
+
+export function emptyPaginatedActivities(
+  page = 1,
+  pageSize = 20
+): PaginatedActivities {
   return {
     items: [],
     total: 0,
@@ -83,6 +97,39 @@ export function ensurePaginatedLeads(raw: unknown): PaginatedLeads {
   const items = rawItems
     .filter((item): item is CrmLead => !!item && typeof item === "object")
     .map(normalizeLead);
+  const page = typeof row.page === "number" ? row.page : 1;
+  const pageSize = typeof row.pageSize === "number" ? row.pageSize : 20;
+  const total = typeof row.total === "number" ? row.total : items.length;
+  const totalPages =
+    typeof row.totalPages === "number"
+      ? row.totalPages
+      : Math.max(1, Math.ceil(total / Math.max(1, pageSize)));
+  return { items, total, page, pageSize, totalPages };
+}
+
+/** Normalize activities list whether paginated envelope or bare array. */
+export function ensurePaginatedActivities(raw: unknown): PaginatedActivities {
+  const empty = emptyPaginatedActivities();
+  if (!raw) return empty;
+  if (Array.isArray(raw)) {
+    const items = ensureCrmList<CrmLeadActivity>(raw);
+    return {
+      items,
+      total: items.length,
+      page: 1,
+      pageSize: items.length || 20,
+      totalPages: 1,
+    };
+  }
+  if (typeof raw !== "object") return empty;
+  const row = raw as Partial<PaginatedActivities> & { data?: CrmLeadActivity[] };
+  const items = ensureCrmList<CrmLeadActivity>(
+    Array.isArray(row.items)
+      ? row.items
+      : Array.isArray(row.data)
+        ? row.data
+        : []
+  );
   const page = typeof row.page === "number" ? row.page : 1;
   const pageSize = typeof row.pageSize === "number" ? row.pageSize : 20;
   const total = typeof row.total === "number" ? row.total : items.length;

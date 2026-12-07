@@ -372,24 +372,36 @@ export class CrmActivitiesService {
 
     const ownerIds = await this.shared.resolveOwnerIds(companyId, actor);
 
+    // Append-only feed: keep activities even when the lead was soft-deleted.
     const where: Prisma.CrmLeadActivityWhereInput = {
       companyId,
       deletedAt: null,
       lead: {
-        deletedAt: null,
         ...this.shared.scopeOwnerFilter(actor, ownerIds),
       },
     };
 
-    const rows = await this.prisma.crmLeadActivity.findMany({
-      where,
-      orderBy: { occurredAt: "desc" },
-      skip: (safePage - 1) * safeSize,
-      take: safeSize,
-    });
+    const [total, rows] = await Promise.all([
+      this.prisma.crmLeadActivity.count({ where }),
+      this.prisma.crmLeadActivity.findMany({
+        where,
+        include: { lead: { select: { id: true, name: true } } },
+        orderBy: { occurredAt: "desc" },
+        skip: (safePage - 1) * safeSize,
+        take: safeSize,
+      }),
+    ]);
 
-    // Flat array — matches frontend `CrmLeadActivity[]`.
-    return rows.map(mapLeadActivity);
+    return {
+      items: rows.map((row) => ({
+        ...mapLeadActivity(row),
+        leadName: row.lead?.name ?? undefined,
+      })),
+      total,
+      page: safePage,
+      pageSize: safeSize,
+      totalPages: Math.max(1, Math.ceil(total / safeSize) || 1),
+    };
   }
 
   async listFeedback(

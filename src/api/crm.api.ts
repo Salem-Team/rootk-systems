@@ -2,11 +2,13 @@ import { api } from "@/api/http";
 import { API_ROUTES, toQuery } from "@/api/routes";
 import {
   emptyCrmDashboard,
+  emptyPaginatedActivities,
   emptyPaginatedLeads,
   ensureCrmDashboard,
   ensureCrmList,
   ensureLeadFeedbackList,
   ensureLeadTimeline,
+  ensurePaginatedActivities,
   ensurePaginatedLeads,
   ensureSalesPerformance,
   ensureSalesProfile,
@@ -30,6 +32,7 @@ import type {
   CrmSalesProfile,
   CrmStage,
   CrmSubStage,
+  PaginatedActivities,
   PaginatedLeads,
   TechnicalProposalDocument,
 } from "@/types/crm";
@@ -380,14 +383,15 @@ export async function fetchCrmFeedbackList(
   return withData(res, ensureLeadFeedbackList(res.data));
 }
 
-export async function fetchCrmActivities(limit = 50): Promise<
-  ApiResponse<CrmLeadActivity[]>
-> {
+export async function fetchCrmActivities(
+  page = 1,
+  pageSize = 20
+): Promise<ApiResponse<PaginatedActivities>> {
   const res = await api.get(
-    `${API_ROUTES.crm.activities}${toQuery({ page: 1, pageSize: limit })}`,
-    []
+    `${API_ROUTES.crm.activities}${toQuery({ page, pageSize })}`,
+    emptyPaginatedActivities(page, pageSize)
   );
-  return withData(res, ensureCrmList<CrmLeadActivity>(res.data));
+  return withData(res, ensurePaginatedActivities(res.data));
 }
 
 export async function fetchCrmLeadMatch(
