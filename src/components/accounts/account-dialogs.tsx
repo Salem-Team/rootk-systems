@@ -15,6 +15,7 @@ import {
   PaymentFields,
   readPayment,
 } from "@/components/accounts/form-dialog";
+import { AdvanceDialog } from "@/components/accounts/advance-dialog";
 import { ReportDialog } from "@/components/accounts/report-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,7 +26,7 @@ import {
   splitInstallments,
   sumMoney,
 } from "@/lib/finance-schedule";
-import { obligationName } from "@/lib/finance-statement";
+import { billName, obligationName } from "@/lib/finance-statement";
 import { readFileBase64 } from "@/services/work/work-projects.service";
 import type {
   ExpenseCategory,
@@ -39,6 +40,7 @@ import type {
 export type AccountDialog =
   | { kind: "cash" }
   | { kind: "report" }
+  | { kind: "advance" }
   | { kind: "collect"; client: string; item: FinanceInstallment }
   | { kind: "contract"; contract?: FinanceContract }
   | { kind: "obligation"; obligation?: FinanceObligation }
@@ -46,7 +48,7 @@ export type AccountDialog =
   | { kind: "bill"; bill?: FinanceBill }
   | { kind: "payBill"; bill: FinanceBill };
 
-interface DialogProps {
+export interface DialogProps {
   data: FinanceOverview;
   run: RunSave;
   onClose: () => void;
@@ -64,6 +66,8 @@ export function AccountDialogs({
   switch (dialog.kind) {
     case "report":
       return <ReportDialog data={data} onClose={onClose} />;
+    case "advance":
+      return <AdvanceDialog {...props} />;
     case "cash":
       return (
         <FormDialog
@@ -125,7 +129,7 @@ function BillDialog({
 }: { bill?: FinanceBill; obligation?: FinanceObligation } & DialogProps) {
   const { t, locale } = useTranslation();
   const { month, today } = data;
-  const isObligation = Boolean(obligation || bill?.obligationId);
+  const isObligation = Boolean(obligation || bill?.obligationId || bill?.employeeId);
 
   async function submit(form: FormData) {
     const picked = form.get("file");
@@ -168,7 +172,7 @@ function BillDialog({
         obligation
           ? `${obligationName(obligation, t)} · ${formatMonth(month, locale)}`
           : bill
-            ? `${t("common.edit")} · ${bill.name}`
+            ? `${t("common.edit")} · ${billName(bill, t)}`
             : t("accounts.addBill")
       }
       description={bill || obligation ? undefined : t("accounts.billHint")}
@@ -187,7 +191,7 @@ function BillDialog({
       <MoneyInput
         label={t("accounts.amount")}
         name="amount"
-        defaultValue={bill?.amount ?? obligation?.amount}
+        defaultValue={bill?.amount ?? obligation?.due}
       />
       {isObligation ? null : (
         <>

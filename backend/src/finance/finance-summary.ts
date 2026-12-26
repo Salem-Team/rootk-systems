@@ -26,6 +26,8 @@ export interface SummaryInput {
     paidAt: Date | null;
     cashAt: Date | null;
     obligationId: string | null;
+    /** Payroll month a salary advance comes off. */
+    deductMonth?: string | null;
   }[];
   cashCount: { amount: number; countedAt: Date } | null;
 }
@@ -56,13 +58,26 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
 const sum = (rows: { amount: number }[]) =>
   rows.reduce((total, row) => total + Math.round(row.amount * 100), 0) / 100;
 
+/** Salaries still to pay are what is left after the month's advances. */
+export function dueInMonth(
+  obligation: { id: string; amount: number },
+  bills: { amount: number; deductMonth?: string | null }[],
+  month: string
+): number {
+  if (obligation.id !== PAYROLL_OBLIGATION_ID) return obligation.amount;
+  const advances = sum(bills.filter((b) => b.deductMonth === month));
+  return Math.max(0, round2(obligation.amount - advances));
+}
+
 /** The month's real expenses: what was recorded, plus fixed obligations not recorded yet. */
 function monthExpenses(ledger: Ledger, month: string) {
   const recorded = ledger.bills.filter((b) => b.billDate.startsWith(month));
   // A recorded payment replaces the planned amount, so nothing counts twice.
   const recordedIds = new Set(recorded.map((b) => b.obligationId));
   const active = ledger.obligations.filter((o) => isActiveInMonth(o, month));
-  const planned = active.filter((o) => !recordedIds.has(o.id));
+  const planned = active
+    .filter((o) => !recordedIds.has(o.id))
+    .map((o) => ({ ...o, amount: dueInMonth(o, ledger.bills, month) }));
   return { active, recorded, planned };
 }
 

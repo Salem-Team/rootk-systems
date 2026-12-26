@@ -67,6 +67,16 @@ const withBill = (cashAt: Date | null) =>
 assert.equal(withBill(at("2026-12-26T10:00:00Z")), 17000);
 assert.equal(withBill(null), 17500);
 
+// A 1000 advance leaves the cash now and lowers this month's salaries, not next month's.
+const paidNow = at("2026-12-26T10:00:00Z");
+const advance = { amount: 1000, category: "salaries", billDate: "2026-12-26", paidAt: paidNow, cashAt: paidNow, obligationId: null, deductMonth: "2026-12" };
+const advanced = summarizeFinance({ ...base, bills: [...base.bills, advance] });
+assert.equal(advanced.expenses, s.expenses);
+assert.equal(advanced.cash, 17500 - 1000);
+const nextMonth = yearTrend({ ...base, bills: [...base.bills, { ...advance, deductMonth: "2027-01" }] }, "2027-01");
+assert.equal(nextMonth[0].expenses, 3000 + 4000 - 1000);
+assert.equal(nextMonth[1].expenses, 3000 + 4000);
+
 const empty = summarizeFinance({ ...base, installments: [], cashCount: null });
 assert.equal(empty.margin, null);
 assert.equal(empty.cash, null);

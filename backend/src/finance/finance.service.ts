@@ -19,6 +19,7 @@ import {
   readCompanyTaskMedia,
   saveCompanyTaskMedia,
 } from "../work/work-task-media-storage";
+import { FinanceChanges } from "./finance-changes";
 import {
   type Body,
   readAmount,
@@ -31,6 +32,7 @@ import {
 import {
   PAYROLL_OBLIGATION_ID,
   cairoDate,
+  dueInMonth,
   isActiveInMonth,
   remainingCommitment,
   summarizeFinance,
@@ -42,18 +44,24 @@ const total = (values: Record<string, unknown> | undefined) =>
 
 @Injectable()
 export class FinanceService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly changes: FinanceChanges
+  ) {}
 
   async overview(companyId: string, rawMonth?: string) {
     const today = cairoDate(new Date());
     const month = rawMonth ? readMonth(rawMonth) : today.slice(0, 7);
     const live = { companyId, deletedAt: null };
-    const [contractRows, obligationRows, billRows, cashCount, firstCount, payroll] =
+    const [contractRows, obligationRows, billRows, cashCount, firstCount, salaries, history] =
       await Promise.all([
         this.prisma.financeContract.findMany({
           where: live,
           include: {
-            installments: { where: { deletedAt: null }, orderBy: { dueDate: "asc" } },
+            installments: {
+              where: { deletedAt: null },
+              orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+            },
           },
           orderBy: { createdAt: "desc" },
         }),
@@ -63,17 +71,18 @@ export class FinanceService {
         }),
         this.prisma.financeBill.findMany({
           where: live,
-          orderBy: { billDate: "desc" },
+          orderBy: [{ billDate: "desc" }, { createdAt: "desc" }],
         }),
         this.prisma.financeCashCount.findFirst({
-          where: { companyId },
+          where: live,
           orderBy: { countedAt: "desc" },
         }),
         this.prisma.financeCashCount.findFirst({
-          where: { companyId },
+          where: live,
           orderBy: { countedAt: "asc" },
         }),
-        this.monthlyPayroll(companyId),
+        this.salaries(companyId),
+        this.changes.available(companyId),
       ]);
 
     const contracts = contractRows.map((row) => ({
@@ -107,8 +116,12 @@ export class FinanceService {
       cashAt: row.cashAt,
       obligationId: row.obligationId,
       fileName: row.fileName,
+      employeeId: row.employeeId,
+      deductMonth: row.deductMonth,
     }));
 
+    const payroll =
+      salaries.reduce((sum, row) => sum + Math.round(row.net * 100), 0) / 100;
     if (payroll > 0) {
       // Salaries count from when the admin started using this page, not in the months before it.
       const startMonth = [
@@ -141,6 +154,7 @@ export class FinanceService {
       bills,
     };
     return {
+      ...history,
       month,
       today,
       summary: summarizeFinance({
@@ -160,6 +174,7 @@ export class FinanceService {
       obligations: obligations.map((o) => ({
         ...o,
         active: isActiveInMonth(o, month),
+        due: dueInMonth(o, bills, month),
         remaining: remainingCommitment(o, bills, today.slice(0, 7)),
       })),
       // This month's bills plus anything still unpaid from other months.
@@ -187,21 +202,24 @@ export class FinanceService {
   }
 
   /**
-   * Net salaries from current payroll profiles.
+   * Each employee's net salary from the current payroll profiles.
    * shortcut: basic salary is read as a monthly figure, convert it if daily/hourly staff are added.
    */
-  private async monthlyPayroll(companyId: string): Promise<number> {
+  private async salaries(companyId: string) {
     const employees = await this.prisma.employee.findMany({
       where: { companyId, deletedAt: null, status: { in: ["active", "on_leave"] } },
-      select: { id: true },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
     });
     const profiles = await this.prisma.employeeSalaryProfile.findMany({
       where: { companyId, employeeId: { in: employees.map((e) => e.id) } },
     });
-    const net = profiles.reduce((sum, row) => {
-      const p = row.payload as SalaryPayload;
-      return (
-        sum +
+    return employees.flatMap(({ id, name }) => {
+      const p = profiles.find((row) => row.employeeId === id)?.payload as
+        | SalaryPayload
+        | undefined;
+      if (!p) return [];
+      const net =
         total({
           basic: p.basicSalary,
           bonuses: p.bonuses,
@@ -210,10 +228,92 @@ export class FinanceService {
           manual: p.manualAdjustments,
         }) +
         total(p.allowances) -
-        total(p.deductions)
-      );
-    }, 0);
-    return Math.round(net * 100) / 100;
+        total(p.deductions);
+      return [{ id, name, net: Math.round(net * 100) / 100 }];
+    });
+  }
+
+  /** Who can take an advance off `month`'s salary, and how much of it is left. */
+  async advanceOptions(companyId: string, rawMonth: string, exceptBillId?: string) {
+    const month = readMonth(rawMonth);
+    const [salaries, taken, paid, lockedRun] = await Promise.all([
+      this.salaries(companyId),
+      this.prisma.financeBill.findMany({
+        where: {
+          companyId,
+          deletedAt: null,
+          deductMonth: month,
+          id: { not: exceptBillId },
+        },
+      }),
+      this.prisma.financeBill.count({
+        where: { periodKey: `${companyId}:${PAYROLL_OBLIGATION_ID}:${month}` },
+      }),
+      this.prisma.payrollRun.findFirst({
+        where: { companyId, periodId: month },
+        orderBy: { createdAt: "desc" },
+      }),
+    ]);
+    return {
+      /** Salaries already paid or approved: nothing can come off them any more. */
+      closed: paid > 0 || ["approved", "paid"].includes(lockedRun?.status ?? ""),
+      employees: salaries.map(({ id, name, net }) => ({
+        id,
+        name,
+        left:
+          Math.round(
+            net * 100 -
+              taken
+                .filter((b) => b.employeeId === id)
+                .reduce((sum, b) => sum + Number(b.amount) * 100, 0)
+          ) / 100,
+      })),
+    };
+  }
+
+  private async assertAdvance(
+    companyId: string,
+    employeeId: string,
+    month: string,
+    amount: number,
+    exceptBillId?: string
+  ) {
+    const { closed, employees } = await this.advanceOptions(companyId, month, exceptBillId);
+    if (closed) throw new ConflictException("Salaries for this month are closed");
+    const employee = employees.find((row) => row.id === employeeId);
+    if (!employee) throw new NotFoundException("Employee has no salary profile");
+    if (amount > employee.left) {
+      throw new BadRequestException("The advance is more than the salary left");
+    }
+    return employee;
+  }
+
+  /** Cash given to an employee now, taken off their salary for `deductMonth`. */
+  async createAdvance(companyId: string, actorId: string, body: Body) {
+    const amount = readAmount(body.amount);
+    const deductMonth = readMonth(body.deductMonth);
+    const payment = readPayment(body);
+    if (!payment.paidAt) throw new BadRequestException("Payment date is required");
+    const employeeId = String(body.employeeId ?? "");
+    const change = { kind: "advance.create", amount };
+    return this.changes.run(companyId, actorId, change, async ({ tx, added }) => {
+      const { name } = await this.assertAdvance(companyId, employeeId, deductMonth, amount);
+      const row = await tx.financeBill.create({
+        data: {
+          companyId,
+          name,
+          category: "salaries",
+          amount,
+          billDate: readDate(body.paidOn),
+          ...payment,
+          employeeId,
+          deductMonth,
+          createdBy: actorId,
+        },
+      });
+      added("financeBill", row.id);
+      return { id: row.id, label: name };
+    });
   }
 
   async saveContract(
@@ -251,8 +351,15 @@ export class FinanceService {
       amount: readAmount(row?.amount),
     }));
 
-    return this.prisma.$transaction(async (tx) => {
+    const change = {
+      kind: id ? "contract.update" : "contract.create",
+      label: data.clientName,
+      amount: parsed.reduce((sum, i) => sum + Math.round(i.amount * 100), 0) / 100,
+    };
+    return this.changes.run(companyId, actorId, change, async ({ tx, keep, added }) => {
       if (id) {
+        await keep("financeContract", { id });
+        await keep("financeInstallment", { contractId: id });
         const updated = await tx.financeContract.updateMany({
           where: { id, companyId, deletedAt: null },
           data,
@@ -266,6 +373,7 @@ export class FinanceService {
             data: { ...data, companyId, createdBy: actorId },
           })
         ).id;
+      if (!id) added("financeContract", contractId);
 
       const current = await tx.financeInstallment.findMany({
         where: { contractId, deletedAt: null },
@@ -294,9 +402,10 @@ export class FinanceService {
           });
           if (!updated.count) throw new NotFoundException("Installment not found");
         } else {
-          await tx.financeInstallment.create({
+          const item = await tx.financeInstallment.create({
             data: { companyId, contractId, dueDate, amount, createdBy: actorId },
           });
+          added("financeInstallment", item.id);
         }
       }
       return { id: contractId };
@@ -304,24 +413,24 @@ export class FinanceService {
   }
 
   async deleteContract(companyId: string, actorId: string, id: string) {
-    const collected = await this.prisma.financeInstallment.count({
-      where: { contractId: id, companyId, deletedAt: null, paidAt: { not: null } },
-    });
-    if (collected) {
-      throw new BadRequestException("This contract has collected installments");
-    }
-    const removed = { deletedAt: new Date(), updatedBy: actorId };
-    await this.prisma.$transaction([
-      this.prisma.financeInstallment.updateMany({
+    const change = { kind: "contract.delete" };
+    return this.changes.run(companyId, actorId, change, async ({ tx, keep }) => {
+      const [contract] = await keep("financeContract", { id });
+      const items = await keep("financeInstallment", { contractId: id });
+      if (items.some((item) => item.paidAt)) {
+        throw new BadRequestException("This contract has collected installments");
+      }
+      const removed = { deletedAt: new Date(), updatedBy: actorId };
+      await tx.financeInstallment.updateMany({
         where: { contractId: id, companyId, deletedAt: null },
         data: removed,
-      }),
-      this.prisma.financeContract.updateMany({
+      });
+      await tx.financeContract.updateMany({
         where: { id, companyId, deletedAt: null },
         data: removed,
-      }),
-    ]);
-    return { id };
+      });
+      return { id, label: contract?.clientName };
+    });
   }
 
   async setInstallmentPayment(
@@ -331,12 +440,19 @@ export class FinanceService {
     body: Body
   ) {
     const payment = readPayment(body);
-    const updated = await this.prisma.financeInstallment.updateMany({
-      where: { id, companyId, deletedAt: null, ...this.oppositeOf(payment) },
-      data: { ...payment, updatedBy: actorId },
+    const change = { kind: payment.paidAt ? "installment.pay" : "installment.unpay" };
+    return this.changes.run(companyId, actorId, change, async ({ tx, keep }) => {
+      const [item] = await keep("financeInstallment", { id });
+      const updated = await tx.financeInstallment.updateMany({
+        where: { id, companyId, deletedAt: null, ...this.oppositeOf(payment) },
+        data: { ...payment, updatedBy: actorId },
+      });
+      if (!updated.count) throw new ConflictException("Already updated");
+      const contract = await tx.financeContract.findUnique({
+        where: { id: item.contractId },
+      });
+      return { id, label: contract?.clientName, amount: item.amount };
     });
-    if (!updated.count) throw new ConflictException("Already updated");
-    return { id };
   }
 
   async saveObligation(
@@ -356,26 +472,39 @@ export class FinanceService {
     if (data.endMonth && data.endMonth < data.startMonth) {
       throw new BadRequestException("End month is before start month");
     }
-    if (!id) {
-      const row = await this.prisma.financeObligation.create({
-        data: { ...data, companyId, createdBy: actorId },
+    const change = {
+      kind: id ? "obligation.update" : "obligation.create",
+      label: data.name,
+      amount: data.amount,
+    };
+    return this.changes.run(companyId, actorId, change, async ({ tx, keep, added }) => {
+      if (!id) {
+        const row = await tx.financeObligation.create({
+          data: { ...data, companyId, createdBy: actorId },
+        });
+        added("financeObligation", row.id);
+        return { id: row.id };
+      }
+      await keep("financeObligation", { id });
+      const updated = await tx.financeObligation.updateMany({
+        where: { id, companyId, deletedAt: null },
+        data,
       });
-      return { id: row.id };
-    }
-    const updated = await this.prisma.financeObligation.updateMany({
-      where: { id, companyId, deletedAt: null },
-      data,
+      if (!updated.count) throw new NotFoundException("Obligation not found");
+      return { id };
     });
-    if (!updated.count) throw new NotFoundException("Obligation not found");
-    return { id };
   }
 
   async deleteObligation(companyId: string, actorId: string, id: string) {
-    await this.prisma.financeObligation.updateMany({
-      where: { id, companyId, deletedAt: null },
-      data: { deletedAt: new Date(), updatedBy: actorId },
+    const change = { kind: "obligation.delete" };
+    return this.changes.run(companyId, actorId, change, async ({ tx, keep }) => {
+      const [row] = await keep("financeObligation", { id });
+      await tx.financeObligation.updateMany({
+        where: { id, companyId, deletedAt: null },
+        data: { deletedAt: new Date(), updatedBy: actorId },
+      });
+      return { id, label: row?.name, amount: row?.amount };
     });
-    return { id };
   }
 
   async createBill(companyId: string, actorId: string, body: Body) {
@@ -402,8 +531,12 @@ export class FinanceService {
     };
     const file = body.file ? await this.saveFile(companyId, body.file as Body) : {};
     try {
-      const row = await this.prisma.financeBill.create({ data: { ...data, ...file } });
-      return { id: row.id };
+      const change = { kind: "bill.create", label: data.name, amount: data.amount };
+      return await this.changes.run(companyId, actorId, change, async ({ tx, added }) => {
+        const row = await tx.financeBill.create({ data: { ...data, ...file } });
+        added("financeBill", row.id);
+        return { id: row.id };
+      });
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -423,15 +556,31 @@ export class FinanceService {
     const data = {
       amount: readAmount(body.amount),
       category: readCategory(body.category),
-      // An obligation's payment keeps its name and month.
-      ...(current.obligationId
+      // An obligation's payment and a salary advance keep their name and month.
+      ...(current.obligationId || current.employeeId
         ? {}
         : { name: readText(body.name, "Name"), billDate: readDate(body.billDate) }),
       updatedBy: actorId,
     };
     const file = body.file ? await this.saveFile(companyId, body.file as Body) : {};
-    await this.prisma.financeBill.update({ where: { id }, data: { ...data, ...file } });
-    return { id };
+    const change = {
+      kind: "bill.update",
+      label: data.name ?? current.name,
+      amount: data.amount,
+    };
+    return this.changes.run(companyId, actorId, change, async ({ tx, keep }) => {
+      if (current.employeeId && current.deductMonth) {
+        const { employeeId, deductMonth } = current;
+        await this.assertAdvance(companyId, employeeId, deductMonth, data.amount, id);
+      }
+      await keep("financeBill", { id });
+      const updated = await tx.financeBill.updateMany({
+        where: { id, companyId, deletedAt: null },
+        data: { ...data, ...file },
+      });
+      if (!updated.count) throw new NotFoundException("Bill not found");
+      return { id };
+    });
   }
 
   private async saveFile(companyId: string, file: Body) {
@@ -459,12 +608,19 @@ export class FinanceService {
 
   async setBillPayment(companyId: string, actorId: string, id: string, body: Body) {
     const payment = readPayment(body);
-    const updated = await this.prisma.financeBill.updateMany({
-      where: { id, companyId, deletedAt: null, ...this.oppositeOf(payment) },
-      data: { ...payment, updatedBy: actorId },
+    const change = { kind: payment.paidAt ? "bill.pay" : "bill.unpay" };
+    return this.changes.run(companyId, actorId, change, async ({ tx, keep }) => {
+      const [bill] = await keep("financeBill", { id });
+      const updated = await tx.financeBill.updateMany({
+        where: { id, companyId, deletedAt: null, ...this.oppositeOf(payment) },
+        data: { ...payment, updatedBy: actorId },
+      });
+      if (!updated.count) throw new ConflictException("Already updated");
+      if (bill.employeeId && !payment.paidAt) {
+        throw new BadRequestException("An advance is always paid; delete it instead");
+      }
+      return { id, label: bill.name, amount: bill.amount };
     });
-    if (!updated.count) throw new ConflictException("Already updated");
-    return { id };
   }
 
   /** Paying twice would move the cash twice, so only an unpaid row can be paid. */
@@ -473,11 +629,19 @@ export class FinanceService {
   }
 
   async deleteBill(companyId: string, actorId: string, id: string) {
-    await this.prisma.financeBill.updateMany({
-      where: { id, companyId, deletedAt: null },
-      data: { deletedAt: new Date(), periodKey: null, updatedBy: actorId },
+    const change = { kind: "bill.delete" };
+    return this.changes.run(companyId, actorId, change, async ({ tx, keep }) => {
+      const [bill] = await keep("financeBill", { id });
+      if (bill?.deductMonth) {
+        const { closed } = await this.advanceOptions(companyId, bill.deductMonth);
+        if (closed) throw new ConflictException("Salaries for this month are closed");
+      }
+      await tx.financeBill.updateMany({
+        where: { id, companyId, deletedAt: null },
+        data: { deletedAt: new Date(), periodKey: null, updatedBy: actorId },
+      });
+      return { id, label: bill?.name, amount: bill?.amount };
     });
-    return { id };
   }
 
   async openBillFile(companyId: string, id: string) {
@@ -494,9 +658,14 @@ export class FinanceService {
   }
 
   async countCash(companyId: string, actorId: string, body: Body) {
-    const row = await this.prisma.financeCashCount.create({
-      data: { companyId, amount: readAmount(body.amount, true), createdBy: actorId },
+    const amount = readAmount(body.amount, true);
+    const change = { kind: "cash.count", amount };
+    return this.changes.run(companyId, actorId, change, async ({ tx, added }) => {
+      const row = await tx.financeCashCount.create({
+        data: { companyId, amount, createdBy: actorId },
+      });
+      added("financeCashCount", row.id);
+      return { id: row.id };
     });
-    return { id: row.id };
   }
 }

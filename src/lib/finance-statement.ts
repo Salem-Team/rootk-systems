@@ -1,6 +1,6 @@
 import type { TranslationPath } from "@/i18n";
 import { PAYROLL_OBLIGATION_ID, sumMoney } from "@/lib/finance-schedule";
-import type { FinanceObligation, FinanceOverview } from "@/types/finance";
+import type { FinanceBill, FinanceObligation, FinanceOverview } from "@/types/finance";
 
 export type Translate = (
   path: TranslationPath,
@@ -16,6 +16,10 @@ export interface StatementRow {
 
 export function obligationName(item: FinanceObligation, t: Translate): string {
   return item.id === PAYROLL_OBLIGATION_ID ? t("accounts.payroll") : item.name;
+}
+
+export function billName(bill: FinanceBill, t: Translate): string {
+  return bill.employeeId ? t("accounts.advance.of", { name: bill.name }) : bill.name;
 }
 
 /** The month's four lists, shared by the page and its PDF so they can never disagree. */
@@ -41,11 +45,11 @@ export function buildStatement(data: FinanceOverview, t: Translate) {
     ...planned.map((item) => ({
       id: item.id,
       label: obligationName(item, t),
-      amount: item.amount,
+      amount: item.due,
     })),
     ...monthBills.map((bill) => ({
       id: bill.id,
-      label: bill.name,
+      label: billName(bill, t),
       amount: bill.amount,
       note: bill.paidOn ? t("accounts.paid") : undefined,
     })),

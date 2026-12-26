@@ -12,13 +12,17 @@ import {
 import { AuthGuard } from "@nestjs/passport";
 import { ActorId, CompanyId } from "../common/tenant";
 import type { Body as Input } from "./finance-input";
+import { FinanceChanges } from "./finance-changes";
 import { SystemAdminGuard } from "./finance.guard";
 import { FinanceService } from "./finance.service";
 
 @Controller("finance")
 @UseGuards(AuthGuard("jwt"), SystemAdminGuard)
 export class FinanceController {
-  constructor(private readonly service: FinanceService) {}
+  constructor(
+    private readonly service: FinanceService,
+    private readonly changes: FinanceChanges
+  ) {}
 
   @Get()
   overview(@CompanyId() companyId: string, @Query("month") month: string) {
@@ -96,6 +100,20 @@ export class FinanceController {
     return this.service.deleteObligation(companyId, actorId, id);
   }
 
+  @Get("advances")
+  advanceOptions(@CompanyId() companyId: string, @Query("month") month: string) {
+    return this.service.advanceOptions(companyId, month);
+  }
+
+  @Post("advances")
+  createAdvance(
+    @CompanyId() companyId: string,
+    @ActorId() actorId: string,
+    @Body() body: Input
+  ) {
+    return this.service.createAdvance(companyId, actorId, body);
+  }
+
   @Post("bills")
   createBill(
     @CompanyId() companyId: string,
@@ -146,5 +164,23 @@ export class FinanceController {
     @Body() body: Input
   ) {
     return this.service.countCash(companyId, actorId, body);
+  }
+
+  @Post("changes/:id/undo")
+  undo(
+    @CompanyId() companyId: string,
+    @ActorId() actorId: string,
+    @Param("id") id: string
+  ) {
+    return this.changes.step(companyId, actorId, id, "undo");
+  }
+
+  @Post("changes/:id/redo")
+  redo(
+    @CompanyId() companyId: string,
+    @ActorId() actorId: string,
+    @Param("id") id: string
+  ) {
+    return this.changes.step(companyId, actorId, id, "redo");
   }
 }

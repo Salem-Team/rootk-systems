@@ -9,7 +9,8 @@ import { SectionPanel } from "@/components/shared/section-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/use-translation";
-import { formatMoney } from "@/lib/finance-schedule";
+import { formatMoney, formatMonth } from "@/lib/finance-schedule";
+import { billName } from "@/lib/finance-statement";
 import type { FinanceBill } from "@/types/finance";
 
 export function BillsPanel({ data, run, open }: AccountsPanelProps) {
@@ -43,12 +44,15 @@ export function BillsPanel({ data, run, open }: AccountsPanelProps) {
           {data.bills.map((bill) => (
             <li key={bill.id} className="flex flex-wrap items-center gap-3 py-3">
               <div className="min-w-0 flex-1 basis-40">
-                <p className="truncate text-sm font-medium" title={bill.name}>
-                  {bill.name}
+                <p className="truncate text-sm font-medium" title={billName(bill, t)}>
+                  {billName(bill, t)}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {t(`accounts.category.${bill.category}`)} · {"\u200e"}
                   {bill.billDate}
+                  {bill.deductMonth
+                    ? ` · ${t("accounts.advance.comesOff", { month: formatMonth(bill.deductMonth, locale) })}`
+                    : ""}
                 </p>
               </div>
               <span className="font-semibold tabular-nums">
@@ -57,16 +61,18 @@ export function BillsPanel({ data, run, open }: AccountsPanelProps) {
               {bill.paidOn ? (
                 <>
                   <Badge variant="success">{t("accounts.paid")}</Badge>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`${t("accounts.undo")} ${bill.name}`}
-                    onClick={() =>
-                      void run(financeApi.payBill(bill.id, { paidOn: null }))
-                    }
-                  >
-                    {t("accounts.undo")}
-                  </Button>
+                  {bill.employeeId ? null : (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`${t("accounts.unpay")} ${bill.name}`}
+                      onClick={() =>
+                        void run(financeApi.payBill(bill.id, { paidOn: null }))
+                      }
+                    >
+                      {t("accounts.unpay")}
+                    </Button>
+                  )}
                 </>
               ) : (
                 <Button

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FileDown, Plus } from "lucide-react";
+import { FileDown, Plus, Redo2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { financeApi } from "@/api/finance.api";
 import { AccountDialogs, type AccountDialog } from "@/components/accounts/account-dialogs";
@@ -16,11 +16,12 @@ import { PageSkeleton } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { TranslationPath } from "@/i18n";
 import { useTranslation } from "@/hooks/use-translation";
 import { formatMoney } from "@/lib/finance-schedule";
 import { cn } from "@/lib/utils";
 import type { ApiResponse } from "@/types";
-import type { FinanceOverview } from "@/types/finance";
+import type { FinanceChange, FinanceOverview } from "@/types/finance";
 
 /** Runs a save, reports the result and refreshes the page. True when it worked. */
 export type RunSave = (save: Promise<ApiResponse<unknown>>) => Promise<boolean>;
@@ -56,7 +57,53 @@ export function AccountsWorkspace() {
     void load();
   }, [load]);
 
-  const run: RunSave = async (save) => {
+  const describe = (change: FinanceChange) =>
+    [
+      t(`accounts.changes.${change.kind.replace(".", "_")}` as TranslationPath),
+      change.label,
+      change.amount === null ? "" : formatMoney(change.amount, locale),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+  const stepping = useRef(false);
+  async function step(way: "undo" | "redo") {
+    const change = data?.[way];
+    if (stepping.current || dialog) return;
+    if (!change) {
+      toast.message(t(`accounts.changes.${way}Empty`));
+      return;
+    }
+    stepping.current = true;
+    try {
+      await run(
+        financeApi.step(change.id, way),
+        `${t(`accounts.changes.${way}Done`)}: ${describe(change)}`
+      );
+    } finally {
+      stepping.current = false;
+    }
+  }
+
+  const onKey = useRef<(event: KeyboardEvent) => void>(() => undefined);
+  onKey.current = (event) => {
+    // `code` is the physical key, so it works on an Arabic keyboard too.
+    if (event.code !== "KeyZ" || !(event.metaKey || event.ctrlKey) || event.repeat) return;
+    const target = event.target as HTMLElement;
+    // Inside a form, the shortcut belongs to the text being typed.
+    if (target.closest("input, textarea, select, [contenteditable=true], [role=dialog]")) {
+      return;
+    }
+    event.preventDefault();
+    void step(event.shiftKey ? "redo" : "undo");
+  };
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => onKey.current(event);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
+
+  const run = async (save: Promise<ApiResponse<unknown>>, message?: string) => {
     const res = await save;
     if (!res.success) {
       const code = res.error?.code;
@@ -75,7 +122,7 @@ export function AccountsWorkspace() {
     }
     const before = data?.summary.cash;
     const after = (await load())?.summary.cash;
-    toast.success(t("common.saved"), {
+    toast.success(message ?? t("common.saved"), {
       description:
         typeof after === "number" && after !== before
           ? t("accounts.cashNow", { amount: formatMoney(after, locale) })
@@ -130,6 +177,36 @@ export function AccountsWorkspace() {
           actionLabel={t("common.tryAgain")}
           onAction={() => void load()}
         />
+      ) : null}
+      {data.undo || data.redo ? (
+        <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+          {data.undo ? (
+            <p className="min-w-0 flex-1 basis-48 truncate text-muted-foreground">
+              {t("accounts.changes.last")}: {describe(data.undo)}
+            </p>
+          ) : null}
+          {(["undo", "redo"] as const).map((way) => {
+            const change = data[way];
+            const Icon = way === "undo" ? Undo2 : Redo2;
+            return change ? (
+              <Button
+                key={way}
+                size="sm"
+                variant="outline"
+                className="max-sm:h-10"
+                title={describe(change)}
+                aria-label={`${t(`accounts.changes.${way}`)} ${describe(change)}`}
+                onClick={() => void step(way)}
+              >
+                <Icon className="h-4 w-4" />
+                {t(`accounts.changes.${way}`)}
+                <kbd dir="ltr" className="text-xs text-muted-foreground max-sm:hidden">
+                  {way === "undo" ? "⌘Z" : "⇧⌘Z"}
+                </kbd>
+              </Button>
+            ) : null;
+          })}
+        </div>
       ) : null}
       <Tabs
         defaultValue="overview"

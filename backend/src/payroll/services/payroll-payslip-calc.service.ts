@@ -79,7 +79,7 @@ export class PayrollPayslipCalcService {
     policy: PolicyPayload,
     profile: SalaryPayload
   ) {
-    const [{ schedule, holidayDates }, rules, attendance, leaves, employee] =
+    const [{ schedule, holidayDates }, rules, attendance, leaves, employee, advances] =
       await Promise.all([
         this.loadScheduleContext(companyId, employeeId),
         this.policiesService.loadEngineRules(companyId),
@@ -107,6 +107,15 @@ export class PayrollPayslipCalcService {
         this.prisma.employee.findUnique({
           where: { id: employeeId },
           select: { joinDate: true },
+        }),
+        this.prisma.financeBill.aggregate({
+          where: {
+            companyId,
+            employeeId,
+            deductMonth: period.periodId,
+            deletedAt: null,
+          },
+          _sum: { amount: true },
         }),
       ]);
 
@@ -190,6 +199,8 @@ export class PayrollPayslipCalcService {
     );
 
     const engineProfile = toEngineProfile(employeeId, profile);
+    // Advances recorded on the accounts page come off this month only.
+    engineProfile.deductions.advances += Number(advances._sum.amount ?? 0);
     const policies = {
       ...policy,
       id: "policy",

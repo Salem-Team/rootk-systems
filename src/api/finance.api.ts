@@ -1,7 +1,12 @@
 import { api } from "@/api/http";
 import { API_ROUTES, toQuery } from "@/api/routes";
 import { getHttpClient } from "@/lib/http-client";
-import type { ExpenseCategory, FinanceClient, FinanceOverview } from "@/types/finance";
+import type {
+  AdvanceOptions,
+  ExpenseCategory,
+  FinanceClient,
+  FinanceOverview,
+} from "@/types/finance";
 
 const routes = API_ROUTES.finance;
 type Saved = { id: string } | null;
@@ -60,5 +65,12 @@ export const financeApi = {
     api.patch<Saved>(routes.billPayment(id), input, null),
   deleteBill: (id: string) => api.delete<Saved>(`${routes.bills}/${id}`, null),
   billFile: (id: string) => getHttpClient().requestBlob(routes.billFile(id)),
+  advanceOptions: (month: string) =>
+    api.get<AdvanceOptions | null>(`${routes.advances}${toQuery({ month })}`, null),
+  createAdvance: (
+    input: PaymentInput & { employeeId: string; amount: number; deductMonth: string }
+  ) => api.post<Saved>(routes.advances, input, null),
+  step: (id: string, way: "undo" | "redo") =>
+    api.post<Saved>(routes.change(id, way), {}, null),
   countCash: (amount: number) => api.post<Saved>(routes.cash, { amount }, null),
 };

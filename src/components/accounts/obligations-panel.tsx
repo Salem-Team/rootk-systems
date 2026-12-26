@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { HandCoins, Pencil, Plus, Trash2 } from "lucide-react";
 import { financeApi } from "@/api/finance.api";
 import type { AccountsPanelProps } from "@/components/accounts/accounts-workspace";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -13,7 +13,6 @@ import {
   formatMoney,
   formatMonth,
 } from "@/lib/finance-schedule";
-
 import { obligationName } from "@/lib/finance-statement";
 
 export function ObligationsPanel({ data, run, open }: AccountsPanelProps) {
@@ -50,7 +49,12 @@ export function ObligationsPanel({ data, run, open }: AccountsPanelProps) {
                   <p className="truncate text-sm font-medium">{obligationName(item, t)}</p>
                   <p className="text-xs text-muted-foreground">
                     {isPayroll
-                      ? t("accounts.payrollHint")
+                      ? item.due < item.amount && !bill
+                        ? t("accounts.advance.after", {
+                            total: money(item.amount),
+                            advances: money(item.amount - item.due),
+                          })
+                        : t("accounts.payrollHint")
                       : `${t(`accounts.category.${item.category}`)} · ${
                           item.endMonth
                             ? t("accounts.until", {
@@ -64,7 +68,7 @@ export function ObligationsPanel({ data, run, open }: AccountsPanelProps) {
                   </p>
                 </div>
                 <span className="font-semibold tabular-nums">
-                  {money(bill?.amount ?? item.amount)}
+                  {money(bill?.amount ?? item.due)}
                 </span>
                 {bill ? (
                   bill.paidOn ? (
@@ -91,7 +95,17 @@ export function ObligationsPanel({ data, run, open }: AccountsPanelProps) {
                 ) : (
                   <Badge variant="secondary">{t("accounts.notThisMonth")}</Badge>
                 )}
-                {isPayroll ? null : (
+                {isPayroll ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="max-sm:h-10"
+                    onClick={() => open({ kind: "advance" })}
+                  >
+                    <HandCoins className="h-4 w-4" />
+                    {t("accounts.advance.add")}
+                  </Button>
+                ) : (
                   <div className="flex">
                     <Button
                       size="icon"

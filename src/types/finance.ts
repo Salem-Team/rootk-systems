@@ -43,6 +43,8 @@ export interface FinanceObligation {
   startMonth: string;
   endMonth: string | null;
   active: boolean;
+  /** This month's amount; for salaries, what is left after advances. */
+  due: number;
   /** Left to pay until `endMonth`; 0 for ongoing obligations. */
   remaining: number;
 }
@@ -56,6 +58,23 @@ export interface FinanceBill {
   paidOn: string | null;
   obligationId: string | null;
   fileName: string | null;
+  /** Set for a salary advance: who took it and the payroll month it comes off. */
+  employeeId: string | null;
+  deductMonth: string | null;
+}
+
+/** One saved action that can be undone or redone. */
+export interface FinanceChange {
+  id: string;
+  kind: string;
+  label: string;
+  amount: number | null;
+}
+
+export interface AdvanceOptions {
+  /** That month's salaries are already paid or approved. */
+  closed: boolean;
+  employees: { id: string; name: string; left: number }[];
 }
 
 export interface FinanceMonth {
@@ -67,6 +86,8 @@ export interface FinanceMonth {
 }
 
 export interface FinanceOverview {
+  undo: FinanceChange | null;
+  redo: FinanceChange | null;
   month: string;
   today: string;
   summary: {

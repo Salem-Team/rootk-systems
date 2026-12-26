@@ -96,7 +96,7 @@ export function CashflowBoard({ data, open }: AccountsPanelProps) {
     ...planned.map((item) => ({
       id: item.id,
       label: obligationName(item, t),
-      amount: item.amount,
+      amount: item.due,
       action: t("accounts.pay"),
       dialog: { kind: "payObligation" as const, obligation: item },
     })),

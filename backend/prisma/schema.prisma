@@ -313,6 +313,7 @@ model Company {
   financeObligations        FinanceObligation[]
   financeBills              FinanceBill[]
   financeCashCounts         FinanceCashCount[]
+  financeChanges FinanceChange[]
 }
 
 model User {
@@ -1792,6 +1793,9 @@ model FinanceBill {
   cashAt       DateTime?
   /// FinanceObligation id, or `payroll`.
   obligationId String?
+  /// Set for a salary advance: who took it, and the payroll month it comes off.
+  employeeId   String?
+  deductMonth  String?
   /// company:obligation:month — blocks paying one month twice; null once deleted.
   periodKey    String?   @unique
   fileName     String?
@@ -1815,8 +1819,29 @@ model FinanceCashCount {
   amount    Decimal  @db.Decimal(14, 2)
   countedAt DateTime @default(now())
   createdBy String?
+  deletedAt DateTime?
 
   company Company @relation(fields: [companyId], references: [id])
 
   @@index([companyId, countedAt])
+}
+
+/// One saved action on the accounts page, kept so it can be undone and redone.
+model FinanceChange {
+  id        String    @id @default(cuid())
+  companyId String
+  /// `bill.create`, `installment.pay`, …
+  kind      String
+  label     String
+  amount    Decimal?  @db.Decimal(14, 2)
+  /// [{ model, id, data }]: the values that undo (or, once undone, redo) the action.
+  rows      Json
+  createdAt DateTime  @default(now())
+  createdBy String?
+  undoneAt  DateTime?
+  undoneBy  String?
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@index([companyId, createdAt])
 }

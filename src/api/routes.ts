@@ -217,6 +217,8 @@ export const API_ROUTES = {
     billPayment: (id: string) => `/finance/bills/${id}/payment`,
     billFile: (id: string) => `/finance/bills/${id}/file`,
     cash: "/finance/cash",
+    advances: "/finance/advances",
+    change: (id: string, way: "undo" | "redo") => `/finance/changes/${id}/${way}`,
   },
   activities: {
     root: "/activities",
