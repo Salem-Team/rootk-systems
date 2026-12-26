@@ -1,6 +1,6 @@
 {
   "name": "rootk-systems",
-  "version": "1.0.109",
+  "version": "1.0.110",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",

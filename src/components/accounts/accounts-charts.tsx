@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 import type { FinanceMonth, FinanceOverview } from "@/types/finance";
 
 interface Series {
-  key: "income" | "expenses" | "profit";
+  key: "income" | "expected" | "expenses" | "profit";
   label: string;
   color: string;
 }
@@ -133,6 +133,8 @@ function MonthBars({
             <Bar
               key={item.key}
               dataKey={item.key}
+              // What is still to collect sits on top of what was collected.
+              stackId={item.key === "expected" ? "income" : item.key}
               fill={item.color}
               radius={[4, 4, 0, 0]}
               isAnimationActive={!reduceMotion}
@@ -146,7 +148,9 @@ function MonthBars({
                       : item.color
                   }
                   // Months that have not come yet are a plan, not a result.
-                  fillOpacity={row.month > currentMonth ? 0.45 : 1}
+                  fillOpacity={
+                    item.key === "expected" || row.month > currentMonth ? 0.45 : 1
+                  }
                 />
               ))}
             </Bar>
@@ -173,6 +177,11 @@ export function AccountsCharts({
   const income: Series = {
     key: "income",
     label: t("accounts.incomeList"),
+    color: "var(--chart-2)",
+  };
+  const expected: Series = {
+    key: "expected",
+    label: t("accounts.waiting"),
     color: "var(--chart-2)",
   };
   const expenses: Series = {
@@ -218,7 +227,7 @@ export function AccountsCharts({
           </figcaption>
           <MonthBars
             data={data}
-            series={[income, expenses]}
+            series={[income, expected, expenses]}
             label={t("accounts.chartFlow")}
             onMonthChange={onMonthChange}
           />
@@ -283,13 +292,13 @@ export function AccountsCharts({
 
         <section className="surface-panel overflow-x-auto p-4 sm:p-5">
           <h4 className="mb-3 font-semibold">{t("accounts.tableTitle", { year })}</h4>
-          <table className="w-full min-w-[26rem] text-sm">
+          <table className="w-full min-w-[32rem] text-sm">
             <thead>
               <tr className="border-b border-border/60 text-muted-foreground">
                 <th scope="col" className="py-2 text-start font-medium">
                   {t("accounts.month")}
                 </th>
-                {[income, expenses, profit].map((item) => (
+                {[income, expected, expenses, profit].map((item) => (
                   <th key={item.key} scope="col" className="py-2 text-end font-medium">
                     {item.label}
                   </th>
@@ -316,6 +325,9 @@ export function AccountsCharts({
                     </button>
                   </th>
                   <td className="text-end tabular-nums">{money(row.income)}</td>
+                  <td className="text-end tabular-nums text-muted-foreground">
+                    {money(row.expected)}
+                  </td>
                   <td className="text-end tabular-nums">{money(row.expenses)}</td>
                   <td
                     className={cn(

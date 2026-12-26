@@ -62,6 +62,9 @@ export function periodBounds(now = new Date()) {
   );
 }
 
+/** Salaries are due on this day of the month after the one they are for. */
+export const SALARY_DUE_DAY = 5;
+
 /** Build period bounds from `YYYY-MM`. Throws if the id is invalid. */
 export function periodBoundsFor(periodId: string) {
   const match = /^(\d{4})-(\d{2})$/.exec(periodId.trim());
@@ -77,7 +80,9 @@ export function periodBoundsFor(periodId: string) {
   const startDate = `${normalized}-01`;
   const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const endDate = `${normalized}-${String(lastDay).padStart(2, "0")}`;
-  const payDate = `${normalized}-${String(Math.min(28, lastDay)).padStart(2, "0")}`;
+  const payDate = new Date(Date.UTC(year, month, SALARY_DUE_DAY))
+    .toISOString()
+    .slice(0, 10);
   return {
     periodId: normalized,
     year,

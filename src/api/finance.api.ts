@@ -38,6 +38,7 @@ export interface ObligationInput {
   amount: number;
   startMonth: string;
   endMonth: string | null;
+  dueDay: number;
 }
 
 export const financeApi = {

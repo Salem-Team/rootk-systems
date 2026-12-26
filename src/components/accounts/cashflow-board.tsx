@@ -6,9 +6,11 @@ import type { AccountDialog } from "@/components/accounts/account-dialogs";
 import type { AccountsPanelProps } from "@/components/accounts/accounts-workspace";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/use-translation";
-import { formatMoney } from "@/lib/finance-schedule";
+import { formatMoney, formatMonth, sumMoney } from "@/lib/finance-schedule";
 import {
+  billName,
   buildStatement,
+  dueLabel,
   obligationName,
   type StatementRow,
 } from "@/lib/finance-statement";
@@ -16,8 +18,18 @@ import { cn } from "@/lib/utils";
 
 const NEGATIVE = "text-destructive";
 
-function Ledger({ title, rows, empty }: { title: string; rows: StatementRow[]; empty: string }) {
-  const { locale } = useTranslation();
+function Ledger({
+  title,
+  rows,
+  empty,
+  showTotal,
+}: {
+  title: string;
+  rows: StatementRow[];
+  empty: string;
+  showTotal?: boolean;
+}) {
+  const { t, locale } = useTranslation();
   return (
     <section>
       <h3 className="rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground">{title}</h3>
@@ -26,7 +38,10 @@ function Ledger({ title, rows, empty }: { title: string; rows: StatementRow[]; e
           {rows.map((row) => (
             <li
               key={row.id}
-              className="flex items-baseline gap-3 border-b border-border/60 px-3 py-2 text-sm"
+              className={cn(
+                "flex items-baseline gap-3 border-b border-border/60 px-3 py-2 text-sm",
+                row.waiting && "text-muted-foreground"
+              )}
             >
               <span className="min-w-0 flex-1 truncate" title={row.label}>
                 {row.label}
@@ -45,6 +60,12 @@ function Ledger({ title, rows, empty }: { title: string; rows: StatementRow[]; e
           {empty}
         </p>
       )}
+      {showTotal && rows.length ? (
+        <p className="flex justify-between gap-3 border-t-2 border-foreground px-3 py-2.5 font-bold">
+          <span>{t("accounts.total")}</span>
+          <span className="tabular-nums">{formatMoney(sumMoney(rows), locale)}</span>
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -72,7 +93,7 @@ export function CashflowBoard({ data, open }: AccountsPanelProps) {
   const { summary, month, today } = data;
   const money = (amount: number) => formatMoney(amount, locale);
 
-  const { planned, income, expenses, assets, liabilities } = buildStatement(data, t);
+  const { planned, income, waiting, expenses, assets, liabilities } = buildStatement(data, t);
 
   const todo: (StatementRow & { action: string; late?: boolean; dialog: AccountDialog })[] = [
     ...data.contracts
@@ -93,10 +114,15 @@ export function CashflowBoard({ data, open }: AccountsPanelProps) {
           }))
       )
       .sort((a, b) => a.note.localeCompare(b.note)),
-    ...planned.map((item) => ({
-      id: item.id,
-      label: obligationName(item, t),
+    ...[...data.carried, ...planned].map((item) => ({
+      id: `${item.id}:${item.month}`,
+      label:
+        item.month === month
+          ? obligationName(item, t)
+          : `${obligationName(item, t)} · ${formatMonth(item.month, locale)}`,
       amount: item.due,
+      note: dueLabel(item, t),
+      late: item.dueOn < today,
       action: t("accounts.pay"),
       dialog: { kind: "payObligation" as const, obligation: item },
     })),
@@ -104,7 +130,7 @@ export function CashflowBoard({ data, open }: AccountsPanelProps) {
       .filter((bill) => !bill.paidOn)
       .map((bill) => ({
         id: bill.id,
-        label: bill.name,
+        label: billName(bill, t),
         amount: bill.amount,
         action: t("accounts.pay"),
         dialog: { kind: "payBill" as const, bill },
@@ -112,11 +138,14 @@ export function CashflowBoard({ data, open }: AccountsPanelProps) {
   ];
 
   const coverage = summary.expenses
-    ? Math.round((summary.collected / summary.expenses) * 100)
-    : summary.collected
+    ? Math.round((summary.income / summary.expenses) * 100)
+    : summary.income
       ? 100
       : 0;
-  const coverageText = t("accounts.coverage", { percent: coverage });
+  const coverageText = t("accounts.coverage", {
+    amount: money(summary.income),
+    percent: coverage,
+  });
   const marker = Math.min(coverage, 100);
 
   return (
@@ -125,7 +154,7 @@ export function CashflowBoard({ data, open }: AccountsPanelProps) {
         <div className="space-y-5 max-lg:order-2">
           <Ledger
             title={t("accounts.incomeList")}
-            rows={income}
+            rows={[...income, ...waiting]}
             empty={t("accounts.noIncome")}
           />
           <Ledger
@@ -184,6 +213,14 @@ export function CashflowBoard({ data, open }: AccountsPanelProps) {
 
           <dl className="mt-4 text-sm">
             <TotalLine label={t("accounts.totalIncome")}>{money(summary.income)}</TotalLine>
+            {summary.expected > 0 ? (
+              <TotalLine
+                label={t("accounts.waiting")}
+                className="text-muted-foreground"
+              >
+                {money(summary.expected)}
+              </TotalLine>
+            ) : null}
             <TotalLine label={t("accounts.totalExpenses")}>
               {money(summary.expenses)}
             </TotalLine>
@@ -215,6 +252,7 @@ export function CashflowBoard({ data, open }: AccountsPanelProps) {
             title={t("accounts.assets")}
             rows={assets}
             empty={t("accounts.noAssets")}
+            showTotal
           />
         </div>
         <div className="max-lg:order-4">
@@ -222,6 +260,7 @@ export function CashflowBoard({ data, open }: AccountsPanelProps) {
             title={t("accounts.liabilities")}
             rows={liabilities}
             empty={t("accounts.noLiabilities")}
+            showTotal
           />
         </div>
       </div>

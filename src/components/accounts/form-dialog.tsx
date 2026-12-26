@@ -22,6 +22,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useTranslation } from "@/hooks/use-translation";
+import { formatMoney } from "@/lib/finance-schedule";
 import {
   EXPENSE_CATEGORIES,
   type ExpenseCategory,
@@ -174,11 +175,14 @@ export function BillFileField({ label }: { label: string }) {
 export function PaymentFields({
   data,
   optional = false,
+  spends = true,
 }: {
   data: FinanceOverview;
   optional?: boolean;
+  /** False when the money comes in. */
+  spends?: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { today } = data;
   const [paidOn, setPaidOn] = useState(today);
   const countedOn = data.summary.cashCountedOn;
@@ -196,6 +200,11 @@ export function PaymentFields({
         required={!optional}
         onChange={(event) => setPaidOn(event.target.value)}
       />
+      {spends && data.summary.cash !== null ? (
+        <p className="text-sm text-muted-foreground">
+          {t("accounts.fromCash", { amount: formatMoney(data.summary.cash, locale) })}
+        </p>
+      ) : null}
       {maybeCounted ? (
         <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-muted/40 p-3 text-sm">
           <input

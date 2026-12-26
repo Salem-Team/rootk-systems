@@ -5,6 +5,8 @@
 import assert from "node:assert/strict";
 import {
   type SummaryInput,
+  carriedObligations,
+  dueOn,
   remainingCommitment,
   summarizeFinance,
   yearTrend,
@@ -43,14 +45,15 @@ const base: SummaryInput = {
 };
 
 const s = summarizeFinance(base);
-assert.equal(s.income, 15000);
-assert.equal(s.collected, 10000);
+// Only collected money is income; the 5000 due on the 20th waits.
+assert.equal(s.income, 10000);
+assert.equal(s.expected, 5000);
 assert.equal(s.fixedObligations, 7000);
 assert.equal(s.expenses, 7500.5);
 assert.equal(s.expensesPaid, 3200);
-assert.equal(s.profit, 7499.5);
-assert.equal(s.margin, 50);
-assert.equal(s.yearlyProfit, 89994);
+assert.equal(s.profit, 2499.5);
+assert.equal(s.margin, 25);
+assert.equal(s.yearlyProfit, 29994);
 assert.equal(s.receivable, 10000);
 assert.equal(s.overdue, 5000);
 assert.equal(s.cash, 20000 + 700 - 3200);
@@ -73,6 +76,9 @@ const advance = { amount: 1000, category: "salaries", billDate: "2026-12-26", pa
 const advanced = summarizeFinance({ ...base, bills: [...base.bills, advance] });
 assert.equal(advanced.expenses, s.expenses);
 assert.equal(advanced.cash, 17500 - 1000);
+// Not handed over yet: nothing leaves the cash and the salary stays whole.
+const pending = summarizeFinance({ ...base, bills: [...base.bills, { ...advance, paidAt: null, cashAt: null }] });
+assert.deepEqual([pending.expenses, pending.cash], [s.expenses, s.cash]);
 const nextMonth = yearTrend({ ...base, bills: [...base.bills, { ...advance, deductMonth: "2027-01" }] }, "2027-01");
 assert.equal(nextMonth[0].expenses, 3000 + 4000 - 1000);
 assert.equal(nextMonth[1].expenses, 3000 + 4000);
@@ -87,12 +93,23 @@ assert.equal(trend.length, 12);
 for (const row of trend) {
   const own = summarizeFinance({ ...base, month: row.month });
   assert.deepEqual(
-    [row.income, row.collected, row.expenses, row.profit],
-    [own.income, own.collected, own.expenses, own.profit]
+    [row.income, row.expected, row.expenses, row.profit],
+    [own.income, own.expected, own.expenses, own.profit]
   );
 }
 assert.equal(trend[10].expenses, 3000 + 1000 + 999);
-assert.equal(trend[11].profit, 7499.5);
+assert.equal(trend[11].profit, 2499.5);
+
+// Salaries are due on the 5th of the next month; the rest on their own day.
+const rent = { id: "rent", dueDay: 1 };
+assert.equal(dueOn({ id: "payroll", dueDay: 5 }, "2026-12"), "2027-01-05");
+assert.equal(dueOn(rent, "2026-12"), "2026-12-01");
+assert.equal(dueOn({ id: "x", dueDay: 31 }, "2027-02"), "2027-02-28");
+// In January, December's unpaid salaries are still waiting; its paid rent is not.
+assert.deepEqual(
+  carriedObligations(base.obligations, [...base.bills, advance], "2027-01").map((o) => [o.id, o.month, o.due]),
+  [["payroll", "2026-12", 3000]]
+);
 
 const loan = { id: "x", category: "other", amount: 1000, startMonth: "2026-10", endMonth: "2027-02" };
 const paidLoan = { ...older, obligationId: "x", cashAt: null };

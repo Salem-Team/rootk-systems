@@ -1,11 +1,12 @@
 import { PDF_LOGO_TOKEN } from "@/lib/crm/technical-proposal-print";
 import { formatMoney, formatMonth, sumMoney } from "@/lib/finance-schedule";
 import {
+  billName,
   buildStatement,
   type StatementRow,
   type Translate,
 } from "@/lib/finance-statement";
-import type { FinanceOverview } from "@/types/finance";
+import type { FinanceBill, FinanceOverview } from "@/types/finance";
 
 const NAVY = "#082868";
 const GOLD = "#C8962E";
@@ -38,6 +39,79 @@ async function fontFaces(): Promise<string> {
     })
   );
   return faces.join("");
+}
+
+/** The company's paper: logo band, footer and styles around `body`. */
+async function companyPage(
+  t: Translate,
+  locale: string,
+  { title, when, today, body }: { title: string; when: string; today: string; body: string }
+): Promise<string> {
+  return `<!DOCTYPE html>
+<html lang="${locale === "ar" ? "ar" : "en"}" dir="${locale === "ar" ? "rtl" : "ltr"}">
+<head><meta charset="utf-8" /><title>${escapeHtml(title)} - ${escapeHtml(when)}</title>
+<style>
+  ${await fontFaces()}
+  @page { size: A4; margin: 0 0 9mm; @bottom-center { content: counter(page) " / " counter(pages); font: 8pt "Report", sans-serif; color: #5c6b82; direction: ltr; } }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; background: #fff; color: #142033; font: 400 9.5pt/1.55 "Report", Tahoma, sans-serif; }
+  .head, .foot { position: fixed; left: 0; right: 0; background: #fff; }
+  .head { top: 0; } .foot { bottom: 0; height: 14mm; }
+  .band { height: 25mm; background: ${NAVY}; color: #fff; display: flex; align-items: center; gap: 5mm; padding: 0 14mm; }
+  .badge { width: 16mm; height: 16mm; border-radius: 50%; background: #fff; display: grid; place-items: center; }
+  .badge img { width: 11mm; height: 11mm; }
+  .band h1 { margin: 0; font-size: 16pt; line-height: 1.3; }
+  .band p { margin: 0; font-size: 9pt; opacity: .85; }
+  .band .when { margin-inline-start: auto; text-align: end; }
+  .band .when b { display: block; font-size: 13pt; opacity: 1; }
+  .accent { height: 1.6mm; background: ${GOLD}; }
+  .foot div { margin: 0 14mm; padding-top: 3mm; border-top: .3mm solid #e1e8f2; text-align: center; color: ${NAVY}; font-size: 8pt; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; }
+  .frame > thead td { height: 33mm; } .frame > tfoot td { height: 16mm; }
+  .content { padding: 0 14mm; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; }
+  .kpi { border: .3mm solid #e1e8f2; border-radius: 2.5mm; background: #f7f9fc; padding: 3mm; }
+  .kpi span { display: block; color: #5c6b82; font-size: 8pt; font-weight: 600; }
+  .kpi strong { display: block; margin-top: .8mm; color: ${NAVY}; font-size: 11.5pt; white-space: nowrap; }
+  .kpi.main { background: ${NAVY}; border-color: ${NAVY}; }
+  .kpi.main span { color: #cdd8ec; } .kpi.main strong { color: #fff; }
+  .kpi.bad strong, .loss { color: ${LOSS}; }
+  h2 { margin: 0 0 1.5mm; color: ${NAVY}; font-size: 11pt; break-after: avoid; }
+  h2::before { content: ""; display: inline-block; width: 2.2mm; height: 2.2mm; margin-inline-end: 2mm; border-radius: .6mm; background: ${GOLD}; }
+  section { margin-top: 5.5mm; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 7mm; align-items: start; }
+  .pair.long { display: block; }
+  .list td, .year td, .year th { padding: 1.4mm 1.5mm; border-bottom: .2mm solid #e4eaf3; text-align: start; }
+  tr { break-inside: avoid; }
+  td small { color: #5c6b82; font-size: 7.5pt; }
+  .num { text-align: end !important; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .empty { color: #5c6b82; }
+  .total td { border-bottom: 0; border-top: .4mm solid ${NAVY}; color: ${NAVY}; font-weight: 700; }
+  .year th { background: ${NAVY}; color: #fff; font-size: 8.5pt; }
+  .year .now td { background: #eaf0f9; font-weight: 700; }
+  .chart, .year { break-inside: avoid; }
+  .chart svg { display: block; width: 100%; } .chart text { font: 10px "Report", sans-serif; fill: #5c6b82; }
+  .legend { display: flex; justify-content: center; gap: 6mm; font-size: 8.5pt; }
+  .legend i { display: inline-block; width: 2.6mm; height: 2.6mm; margin-inline-end: 1.5mm; border-radius: .6mm; }
+  .sign { width: 72mm; margin: 10mm 0 0; margin-inline-start: auto; text-align: center; break-inside: avoid; }
+  .sign small { color: #5c6b82; }
+  .sign b { display: block; margin-top: 2mm; padding-bottom: 2mm; border-bottom: .4mm solid ${NAVY}; color: ${NAVY}; font-size: 16pt; }
+  .sign span { display: block; margin-top: 1.5mm; font-weight: 600; }
+  .fields td { padding: 2.6mm 1.5mm; border-bottom: .2mm solid #e4eaf3; font-weight: 600; }
+  .fields td:first-child { width: 45mm; color: #5c6b82; font-weight: 400; }
+  .amount { padding: 5mm; border-radius: 2.5mm; background: ${NAVY}; color: #fff; text-align: center; }
+  .amount strong { display: block; font-size: 22pt; line-height: 1.4; }
+  .receipt img { display: block; max-width: 100%; max-height: 120mm; margin: 0 auto; border: .3mm solid #e1e8f2; border-radius: 2mm; }
+</style></head>
+<body>
+  <header class="head"><div class="band">
+    <div class="badge"><img src="${PDF_LOGO_TOKEN}" alt="ROOTK" /></div>
+    <div><h1>${escapeHtml(title)}</h1><p dir="ltr">ROOTK Systems</p></div>
+    <p class="when"><b>${escapeHtml(when)}</b>${escapeHtml(t("accounts.report.issued", { date: `\u200e${today}\u200e` }))}</p>
+  </div><div class="accent"></div></header>
+  <footer class="foot"><div>${escapeHtml(t("accounts.report.company"))}</div></footer>
+  <table class="frame"><thead><tr><td></td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td><main class="content">${body}</main></td></tr></tbody></table>
+</body></html>`;
 }
 
 export async function financeReportHtml(
@@ -90,65 +164,11 @@ export async function financeReportHtml(
   const kpi = (label: string, value: string, tone = "") =>
     `<article class="kpi ${tone}"><span>${label}</span><strong>${value}</strong></article>`;
 
-  return `<!DOCTYPE html>
-<html lang="${rtl ? "ar" : "en"}" dir="${rtl ? "rtl" : "ltr"}">
-<head><meta charset="utf-8" /><title>${text("accounts.report.title")} - ${month}</title>
-<style>
-  ${await fontFaces()}
-  @page { size: A4; margin: 0 0 9mm; @bottom-center { content: counter(page) " / " counter(pages); font: 8pt "Report", sans-serif; color: #5c6b82; direction: ltr; } }
-  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  html, body { margin: 0; background: #fff; color: #142033; font: 400 9.5pt/1.55 "Report", Tahoma, sans-serif; }
-  .head, .foot { position: fixed; left: 0; right: 0; background: #fff; }
-  .head { top: 0; } .foot { bottom: 0; height: 14mm; }
-  .band { height: 25mm; background: ${NAVY}; color: #fff; display: flex; align-items: center; gap: 5mm; padding: 0 14mm; }
-  .badge { width: 16mm; height: 16mm; border-radius: 50%; background: #fff; display: grid; place-items: center; }
-  .badge img { width: 11mm; height: 11mm; }
-  .band h1 { margin: 0; font-size: 16pt; line-height: 1.3; }
-  .band p { margin: 0; font-size: 9pt; opacity: .85; }
-  .band .when { margin-inline-start: auto; text-align: end; }
-  .band .when b { display: block; font-size: 13pt; opacity: 1; }
-  .accent { height: 1.6mm; background: ${GOLD}; }
-  .foot div { margin: 0 14mm; padding-top: 3mm; border-top: .3mm solid #e1e8f2; text-align: center; color: ${NAVY}; font-size: 8pt; font-weight: 600; }
-  table { width: 100%; border-collapse: collapse; }
-  .frame > thead td { height: 33mm; } .frame > tfoot td { height: 16mm; }
-  .content { padding: 0 14mm; }
-  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; }
-  .kpi { border: .3mm solid #e1e8f2; border-radius: 2.5mm; background: #f7f9fc; padding: 3mm; }
-  .kpi span { display: block; color: #5c6b82; font-size: 8pt; font-weight: 600; }
-  .kpi strong { display: block; margin-top: .8mm; color: ${NAVY}; font-size: 11.5pt; white-space: nowrap; }
-  .kpi.main { background: ${NAVY}; border-color: ${NAVY}; }
-  .kpi.main span { color: #cdd8ec; } .kpi.main strong { color: #fff; }
-  .kpi.bad strong, .loss { color: ${LOSS}; }
-  h2 { margin: 0 0 1.5mm; color: ${NAVY}; font-size: 11pt; break-after: avoid; }
-  h2::before { content: ""; display: inline-block; width: 2.2mm; height: 2.2mm; margin-inline-end: 2mm; border-radius: .6mm; background: ${GOLD}; }
-  section { margin-top: 5.5mm; }
-  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 7mm; align-items: start; }
-  .pair.long { display: block; }
-  .list td, .year td, .year th { padding: 1.4mm 1.5mm; border-bottom: .2mm solid #e4eaf3; text-align: start; }
-  tr { break-inside: avoid; }
-  td small { color: #5c6b82; font-size: 7.5pt; }
-  .num { text-align: end !important; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .empty { color: #5c6b82; }
-  .total td { border-bottom: 0; border-top: .4mm solid ${NAVY}; color: ${NAVY}; font-weight: 700; }
-  .year th { background: ${NAVY}; color: #fff; font-size: 8.5pt; }
-  .year .now td { background: #eaf0f9; font-weight: 700; }
-  .chart, .year { break-inside: avoid; }
-  .chart svg { display: block; width: 100%; } .chart text { font: 10px "Report", sans-serif; fill: #5c6b82; }
-  .legend { display: flex; justify-content: center; gap: 6mm; font-size: 8.5pt; }
-  .legend i { display: inline-block; width: 2.6mm; height: 2.6mm; margin-inline-end: 1.5mm; border-radius: .6mm; }
-  .sign { width: 72mm; margin: 10mm 0 0; margin-inline-start: auto; text-align: center; break-inside: avoid; }
-  .sign small { color: #5c6b82; }
-  .sign b { display: block; margin-top: 2mm; padding-bottom: 2mm; border-bottom: .4mm solid ${NAVY}; color: ${NAVY}; font-size: 16pt; }
-  .sign span { display: block; margin-top: 1.5mm; font-weight: 600; }
-</style></head>
-<body>
-  <header class="head"><div class="band">
-    <div class="badge"><img src="${PDF_LOGO_TOKEN}" alt="ROOTK" /></div>
-    <div><h1>${text("accounts.report.title")}</h1><p dir="ltr">ROOTK Systems</p></div>
-    <p class="when"><b>${escapeHtml(formatMonth(month, locale))}</b>${text("accounts.report.issued", { date: `\u200e${today}\u200e` })}</p>
-  </div><div class="accent"></div></header>
-  <footer class="foot"><div>${text("accounts.report.company")}</div></footer>
-  <table class="frame"><thead><tr><td></td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td><main class="content">
+  return companyPage(t, locale, {
+    title: t("accounts.report.title"),
+    when: formatMonth(month, locale),
+    today,
+    body: `
     <div class="kpis">
       ${kpi(text("accounts.totalIncome"), money(summary.income))}
       ${kpi(text("accounts.totalExpenses"), money(summary.expenses))}
@@ -188,7 +208,49 @@ export async function financeReportHtml(
       signed
         ? `<div class="sign"><small>${text("accounts.report.signature")}</small><b>${text("accounts.report.owner")}</b><span dir="ltr">Owner &amp; CEO</span><small dir="ltr">${today}</small></div>`
         : ""
-    }
-  </main></td></tr></tbody></table>
-</body></html>`;
+    }`,
+  });
 }
+
+/** One expense on the company's paper, with the photo of its bill when there is one. */
+export function billHtml(
+  bill: FinanceBill,
+  t: Translate,
+  locale: string,
+  today: string,
+  photo: string | null
+): Promise<string> {
+  const ltr = (value: string) => `\u200e${value}\u200e`;
+  const fields: [string, string][] = [
+    [t("accounts.voucher.item"), billName(bill, t)],
+    [t("accounts.categoryLabel"), t(`accounts.category.${bill.category}`)],
+    bill.obligationId
+      ? [t("accounts.month"), formatMonth(bill.billDate.slice(0, 7), locale)]
+      : [t("accounts.billDate"), ltr(bill.billDate)],
+    [
+      t("accounts.voucher.status"),
+      bill.paidOn ? `${t("accounts.paid")} · ${ltr(bill.paidOn)}` : t("accounts.unpay"),
+    ],
+  ];
+  if (bill.deductMonth) {
+    fields.push([t("accounts.advance.month"), formatMonth(bill.deductMonth, locale)]);
+  }
+  if (bill.fileName) fields.push([t("accounts.voucher.attached"), bill.fileName]);
+  return companyPage(t, locale, {
+    title: t("accounts.voucher.title"),
+    when: ltr(voucherNumber(bill)),
+    today,
+    body: `
+    <div class="amount">${escapeHtml(t("accounts.voucher.amount"))}<strong>${escapeHtml(formatMoney(bill.amount, locale))}</strong></div>
+    <section><table class="fields"><tbody>${fields
+      .map(
+        ([label, value]) =>
+          `<tr><td>${escapeHtml(label)}</td><td><bdi>${escapeHtml(value)}</bdi></td></tr>`
+      )
+      .join("")}</tbody></table></section>
+    ${photo ? `<section class="receipt"><h2>${escapeHtml(t("accounts.voucher.photo"))}</h2><img src="${photo}" alt="" /></section>` : ""}`,
+  });
+}
+
+export const voucherNumber = (bill: FinanceBill) =>
+  `ROOTK-${bill.id.slice(-6).toUpperCase()}`;

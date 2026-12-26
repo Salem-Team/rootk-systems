@@ -16,6 +16,7 @@ import {
   readPayment,
 } from "@/components/accounts/form-dialog";
 import { AdvanceDialog } from "@/components/accounts/advance-dialog";
+import { BillViewDialog } from "@/components/accounts/bill-view-dialog";
 import { ReportDialog } from "@/components/accounts/report-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,7 +47,8 @@ export type AccountDialog =
   | { kind: "obligation"; obligation?: FinanceObligation }
   | { kind: "payObligation"; obligation: FinanceObligation }
   | { kind: "bill"; bill?: FinanceBill }
-  | { kind: "payBill"; bill: FinanceBill };
+  | { kind: "payBill"; bill: FinanceBill }
+  | { kind: "viewBill"; bill: FinanceBill };
 
 export interface DialogProps {
   data: FinanceOverview;
@@ -66,6 +68,8 @@ export function AccountDialogs({
   switch (dialog.kind) {
     case "report":
       return <ReportDialog data={data} onClose={onClose} />;
+    case "viewBill":
+      return <BillViewDialog bill={dialog.bill} today={data.today} onClose={onClose} />;
     case "advance":
       return <AdvanceDialog {...props} />;
     case "cash":
@@ -95,13 +99,13 @@ export function AccountDialogs({
             run(financeApi.payInstallment(dialog.item.id, readPayment(form)))
           }
         >
-          <PaymentFields data={data} />
+          <PaymentFields data={data} spends={false} />
         </FormDialog>
       );
     case "payBill":
       return (
         <FormDialog
-          title={`${dialog.bill.name} · ${formatMoney(dialog.bill.amount, locale)}`}
+          title={`${billName(dialog.bill, t)} · ${formatMoney(dialog.bill.amount, locale)}`}
           onClose={onClose}
           onSubmit={(form) => run(financeApi.payBill(dialog.bill.id, readPayment(form)))}
         >
@@ -128,7 +132,9 @@ function BillDialog({
   onClose,
 }: { bill?: FinanceBill; obligation?: FinanceObligation } & DialogProps) {
   const { t, locale } = useTranslation();
-  const { month, today } = data;
+  const { today } = data;
+  // A payment belongs to the month it is for, even when it is paid in the next one.
+  const month = obligation?.month ?? data.month;
   const isObligation = Boolean(obligation || bill?.obligationId || bill?.employeeId);
 
   async function submit(form: FormData) {
@@ -241,6 +247,7 @@ function ObligationDialog({
         amount: Number(form.get("amount")),
         startMonth,
         endMonth,
+        dueDay: Number(form.get("dueDay")),
       })
     );
   }
@@ -262,6 +269,17 @@ function ObligationDialog({
         label={t("accounts.monthly")}
         name="amount"
         defaultValue={obligation?.amount}
+      />
+      <Field
+        label={t("accounts.dueDay")}
+        name="dueDay"
+        type="number"
+        min={1}
+        max={31}
+        step={1}
+        inputMode="numeric"
+        defaultValue={obligation?.dueDay ?? 1}
+        required
       />
       <CategoryField value={obligation?.category} />
       <div className="grid items-end gap-4 sm:grid-cols-2">

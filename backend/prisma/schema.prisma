@@ -1769,6 +1769,8 @@ model FinanceObligation {
   amount      Decimal   @db.Decimal(14, 2)
   startMonth  String
   endMonth    String?
+  /// Day of the month it is due; short months use their last day.
+  dueDay      Int       @default(1)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   createdBy   String?

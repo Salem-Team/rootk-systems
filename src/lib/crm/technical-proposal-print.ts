@@ -588,7 +588,7 @@ export function technicalProposalHtml(
 let logoDataUrl: Promise<string> | null = null;
 
 /** Inline the mark so PDF capture does not depend on a cross-origin image fetch. */
-function rootkLogoDataUrl(): Promise<string> {
+export function rootkLogoDataUrl(): Promise<string> {
   if (!logoDataUrl) {
     logoDataUrl = fetch("/rootk-logo.png")
       .then((res) => {

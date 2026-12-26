@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 import { CrmRecordType, CrmStageCategory, Prisma } from "@prisma/client";
 import { dateOnly } from "../common/mappers";
+import { SALARY_DUE_DAY } from "../payroll/payroll.helpers";
 import type { SalaryPayload } from "../payroll/payroll.types";
 import { PrismaService } from "../prisma/prisma.service";
 import {
@@ -25,6 +26,7 @@ import {
   readAmount,
   readCategory,
   readDate,
+  readDueDay,
   readMonth,
   readPayment,
   readText,
@@ -32,7 +34,9 @@ import {
 import {
   PAYROLL_OBLIGATION_ID,
   cairoDate,
+  carriedObligations,
   dueInMonth,
+  dueOn,
   isActiveInMonth,
   remainingCommitment,
   summarizeFinance,
@@ -105,6 +109,7 @@ export class FinanceService {
       amount: Number(row.amount),
       startMonth: row.startMonth,
       endMonth: row.endMonth,
+      dueDay: row.dueDay,
     }));
     const bills = billRows.map((row) => ({
       id: row.id,
@@ -127,6 +132,9 @@ export class FinanceService {
       const startMonth = [
         today,
         ...(firstCount ? [cairoDate(firstCount.countedAt)] : []),
+        ...[...contractRows, ...obligationRows, ...billRows].map((row) =>
+          cairoDate(row.createdAt)
+        ),
         ...bills
           .filter((b) => b.obligationId === PAYROLL_OBLIGATION_ID)
           .map((b) => b.billDate),
@@ -140,6 +148,7 @@ export class FinanceService {
         amount: payroll,
         startMonth,
         endMonth: null,
+        dueDay: SALARY_DUE_DAY,
       });
     }
 
@@ -173,9 +182,17 @@ export class FinanceService {
       })),
       obligations: obligations.map((o) => ({
         ...o,
+        month,
         active: isActiveInMonth(o, month),
         due: dueInMonth(o, bills, month),
+        dueOn: dueOn(o, month),
         remaining: remainingCommitment(o, bills, today.slice(0, 7)),
+      })),
+      carried: carriedObligations(obligations, bills, month).map((o) => ({
+        ...o,
+        active: true,
+        dueOn: dueOn(o, o.month),
+        remaining: 0,
       })),
       // This month's bills plus anything still unpaid from other months.
       bills: bills
@@ -243,6 +260,7 @@ export class FinanceService {
           companyId,
           deletedAt: null,
           deductMonth: month,
+          paidAt: { not: null },
           id: { not: exceptBillId },
         },
       }),
@@ -311,6 +329,7 @@ export class FinanceService {
           createdBy: actorId,
         },
       });
+      await this.assertCashCovers(tx, companyId);
       added("financeBill", row.id);
       return { id: row.id, label: name };
     });
@@ -467,6 +486,7 @@ export class FinanceService {
       amount: readAmount(body.amount),
       startMonth: readMonth(body.startMonth),
       endMonth: body.endMonth ? readMonth(body.endMonth) : null,
+      dueDay: body.dueDay === undefined ? undefined : readDueDay(body.dueDay),
       updatedBy: actorId,
     };
     if (data.endMonth && data.endMonth < data.startMonth) {
@@ -534,6 +554,7 @@ export class FinanceService {
       const change = { kind: "bill.create", label: data.name, amount: data.amount };
       return await this.changes.run(companyId, actorId, change, async ({ tx, added }) => {
         const row = await tx.financeBill.create({ data: { ...data, ...file } });
+        if (data.paidAt) await this.assertCashCovers(tx, companyId);
         added("financeBill", row.id);
         return { id: row.id };
       });
@@ -579,6 +600,9 @@ export class FinanceService {
         data: { ...data, ...file },
       });
       if (!updated.count) throw new NotFoundException("Bill not found");
+      if (current.paidAt && data.amount > Number(current.amount)) {
+        await this.assertCashCovers(tx, companyId);
+      }
       return { id };
     });
   }
@@ -611,16 +635,47 @@ export class FinanceService {
     const change = { kind: payment.paidAt ? "bill.pay" : "bill.unpay" };
     return this.changes.run(companyId, actorId, change, async ({ tx, keep }) => {
       const [bill] = await keep("financeBill", { id });
+      if (bill?.employeeId && bill.deductMonth) {
+        const { employeeId, deductMonth } = bill;
+        // Either way the salary of that month changes, so it must still be open.
+        await this.assertAdvance(
+          companyId,
+          employeeId,
+          deductMonth,
+          payment.paidAt ? Number(bill.amount) : 0,
+          id
+        );
+      }
       const updated = await tx.financeBill.updateMany({
         where: { id, companyId, deletedAt: null, ...this.oppositeOf(payment) },
         data: { ...payment, updatedBy: actorId },
       });
       if (!updated.count) throw new ConflictException("Already updated");
-      if (bill.employeeId && !payment.paidAt) {
-        throw new BadRequestException("An advance is always paid; delete it instead");
-      }
+      if (payment.paidAt) await this.assertCashCovers(tx, companyId);
       return { id, label: bill.name, amount: bill.amount };
     });
+  }
+
+  /**
+   * The company can only pay with money it has. Call it after the payment is written:
+   * throwing rolls the payment back.
+   */
+  private async assertCashCovers(tx: Prisma.TransactionClient, companyId: string) {
+    const count = await tx.financeCashCount.findFirst({
+      where: { companyId, deletedAt: null },
+      orderBy: { countedAt: "desc" },
+    });
+    if (!count) throw new BadRequestException("CASH_NOT_RECORDED");
+    const since = { companyId, deletedAt: null, cashAt: { gt: count.countedAt } };
+    const [collected, spent] = await Promise.all([
+      tx.financeInstallment.aggregate({
+        where: { ...since, contract: { deletedAt: null } },
+        _sum: { amount: true },
+      }),
+      tx.financeBill.aggregate({ where: since, _sum: { amount: true } }),
+    ]);
+    const cash = count.amount.plus(collected._sum.amount ?? 0).minus(spent._sum.amount ?? 0);
+    if (cash.isNegative()) throw new BadRequestException("NOT_ENOUGH_CASH");
   }
 
   /** Paying twice would move the cash twice, so only an unpaid row can be paid. */

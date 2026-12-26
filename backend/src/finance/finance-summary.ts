@@ -1,4 +1,5 @@
 /** Pure money math for the accounts page. Amounts are EGP; months are `YYYY-MM`. */
+import { periodBoundsFor, shiftPeriodId } from "../payroll/payroll.helpers";
 
 export const PAYROLL_OBLIGATION_ID = "payroll";
 
@@ -58,20 +59,56 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
 const sum = (rows: { amount: number }[]) =>
   rows.reduce((total, row) => total + Math.round(row.amount * 100), 0) / 100;
 
+/** An advance that was not handed over yet changes nothing: the salary is still whole. */
+const isPending = (bill: { deductMonth?: string | null; paidAt: Date | null }) =>
+  Boolean(bill.deductMonth && !bill.paidAt);
+
 /** Salaries still to pay are what is left after the month's advances. */
 export function dueInMonth(
   obligation: { id: string; amount: number },
-  bills: { amount: number; deductMonth?: string | null }[],
+  bills: { amount: number; deductMonth?: string | null; paidAt: Date | null }[],
   month: string
 ): number {
   if (obligation.id !== PAYROLL_OBLIGATION_ID) return obligation.amount;
-  const advances = sum(bills.filter((b) => b.deductMonth === month));
+  const advances = sum(
+    bills.filter((b) => b.deductMonth === month && !isPending(b))
+  );
   return Math.max(0, round2(obligation.amount - advances));
+}
+
+/** The day `month`'s payment is due. */
+export function dueOn(obligation: { id: string; dueDay: number }, month: string): string {
+  const { payDate, endDate } = periodBoundsFor(month);
+  if (obligation.id === PAYROLL_OBLIGATION_ID) return payDate;
+  const day = `${month}-${String(obligation.dueDay).padStart(2, "0")}`;
+  return day < endDate ? day : endDate;
+}
+
+/**
+ * Last month's obligations with no payment recorded, such as salaries due on the 5th.
+ * shortcut: looks one month back, widen it if older unpaid months must be chased too.
+ */
+export function carriedObligations<T extends Ledger["obligations"][number]>(
+  obligations: T[],
+  bills: Ledger["bills"],
+  month: string
+) {
+  const previous = shiftPeriodId(month, -1);
+  return obligations
+    .filter(
+      (o) =>
+        isActiveInMonth(o, previous) &&
+        !bills.some((b) => b.obligationId === o.id && b.billDate.startsWith(previous))
+    )
+    .map((o) => ({ ...o, month: previous, due: dueInMonth(o, bills, previous) }))
+    .filter((o) => o.due > 0);
 }
 
 /** The month's real expenses: what was recorded, plus fixed obligations not recorded yet. */
 function monthExpenses(ledger: Ledger, month: string) {
-  const recorded = ledger.bills.filter((b) => b.billDate.startsWith(month));
+  const recorded = ledger.bills.filter(
+    (b) => b.billDate.startsWith(month) && !isPending(b)
+  );
   // A recorded payment replaces the planned amount, so nothing counts twice.
   const recordedIds = new Set(recorded.map((b) => b.obligationId));
   const active = ledger.obligations.filter((o) => isActiveInMonth(o, month));
@@ -83,15 +120,17 @@ function monthExpenses(ledger: Ledger, month: string) {
 
 export function monthTotals(ledger: Ledger, month: string) {
   const { recorded, planned } = monthExpenses(ledger, month);
-  const income = sum(ledger.installments.filter((i) => i.dueDate.startsWith(month)));
+  // Money counts for the company in the month it was collected, not when it was due.
+  const income = sum(
+    ledger.installments.filter((i) => i.paidAt && cairoDate(i.paidAt).startsWith(month))
+  );
   const expenses = round2(sum(recorded) + sum(planned));
   return {
     month,
     income,
-    collected: sum(
-      ledger.installments.filter(
-        (i) => i.paidAt && cairoDate(i.paidAt).startsWith(month)
-      )
+    /** Due this month and not collected yet; not part of the income. */
+    expected: sum(
+      ledger.installments.filter((i) => !i.paidAt && i.dueDate.startsWith(month))
     ),
     expenses,
     profit: round2(income - expenses),
@@ -130,7 +169,7 @@ export function remainingCommitment(
 export function summarizeFinance(input: SummaryInput) {
   const { month, today, installments, bills, cashCount } = input;
   const { active, recorded, planned } = monthExpenses(input, month);
-  const { income, collected, expenses, profit } = monthTotals(input, month);
+  const { income, expected, expenses, profit } = monthTotals(input, month);
   const unpaid = installments.filter((i) => !i.paidAt);
 
   const spent = [...recorded, ...planned];
@@ -140,7 +179,7 @@ export function summarizeFinance(input: SummaryInput) {
 
   return {
     income,
-    collected,
+    expected,
     fixedObligations: sum(active),
     expenses,
     expensesPaid: sum(recorded.filter((b) => b.paidAt)),

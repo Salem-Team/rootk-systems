@@ -113,6 +113,7 @@ export class PayrollPayslipCalcService {
             companyId,
             employeeId,
             deductMonth: period.periodId,
+            paidAt: { not: null },
             deletedAt: null,
           },
           _sum: { amount: true },

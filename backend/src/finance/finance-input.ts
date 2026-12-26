@@ -39,6 +39,13 @@ export function readMonth(value: unknown): string {
   return text;
 }
 
+export function readDueDay(value: unknown): number {
+  if (!Number.isInteger(value) || Number(value) < 1 || Number(value) > 31) {
+    throw new BadRequestException("Invalid due day");
+  }
+  return Number(value);
+}
+
 export const EXPENSE_CATEGORIES = [
   "salaries",
   "rent",

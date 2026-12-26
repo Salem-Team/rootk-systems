@@ -3,14 +3,13 @@
 import { useState } from "react";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
-import { API_ROUTES } from "@/api/routes";
 import { FormDialog } from "@/components/accounts/form-dialog";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/use-translation";
 import { isMobileClient, savePdfBlob } from "@/lib/crm/technical-proposal-print";
+import { renderPdf } from "@/lib/finance-pdf";
 import { financeReportHtml } from "@/lib/finance-report";
 import { formatMonth } from "@/lib/finance-schedule";
-import { getHttpClient } from "@/lib/http-client";
 import type { FinanceOverview } from "@/types/finance";
 
 export function ReportDialog({
@@ -36,11 +35,7 @@ export function ReportDialog({
   async function submit(form: FormData) {
     try {
       const html = await financeReportHtml(data, t, locale, form.has("signed"));
-      const blob = await getHttpClient().requestBlob(API_ROUTES.crm.documentsPdf, {
-        method: "POST",
-        body: { html, fileName },
-        headers: { Accept: "application/pdf" },
-      });
+      const blob = await renderPdf(html, fileName);
       // Phones only open the share sheet from a fresh tap, so they get a save button.
       if (isMobileClient()) {
         setReady(blob);

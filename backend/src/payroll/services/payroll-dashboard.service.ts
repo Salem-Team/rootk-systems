@@ -5,6 +5,7 @@ import {
   periodBounds,
   roundMoney,
   slipDeductionsTotal,
+  SALARY_DUE_DAY,
 } from "../payroll.helpers";
 
 /** Payroll KPI dashboard + department/cost reports for the current period. */
@@ -95,7 +96,7 @@ export class PayrollDashboardService {
         payDate: period.payDate,
         workingDays: period.workingDays,
         cycle: "monthly",
-        paymentDay: 28,
+        paymentDay: SALARY_DUE_DAY,
       },
       run,
       upcomingPayDate: period.payDate,

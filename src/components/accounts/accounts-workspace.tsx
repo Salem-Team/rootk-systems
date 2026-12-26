@@ -107,8 +107,15 @@ export function AccountsWorkspace() {
     const res = await save;
     if (!res.success) {
       const code = res.error?.code;
+      const reason = res.message;
       toast.error(
-        code === "CONFLICT"
+        reason === "NOT_ENOUGH_CASH"
+          ? t("accounts.errors.notEnoughCash", {
+              amount: formatMoney(data?.summary.cash ?? 0, locale),
+            })
+          : reason === "CASH_NOT_RECORDED"
+            ? t("accounts.errors.cashNotRecorded")
+            : code === "CONFLICT"
           ? t("accounts.errors.conflict")
           : code === "NOT_FOUND"
             ? t("accounts.errors.notFound")
@@ -143,7 +150,18 @@ export function AccountsWorkspace() {
     );
   }
 
-  const panel = { data, run, open: setDialog };
+  // Payments come out of the company's cash, so it has to be known first.
+  const open = (next: AccountDialog) => {
+    const pays = ["payObligation", "payBill", "advance"].includes(next.kind);
+    if (pays && data.summary.cash === null) {
+      toast.message(t("accounts.errors.cashNotRecorded"));
+      setDialog({ kind: "cash" });
+      return;
+    }
+    setDialog(next);
+  };
+
+  const panel = { data, run, open };
   const shown = month ?? data.month;
 
   return (

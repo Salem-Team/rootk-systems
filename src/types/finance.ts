@@ -42,6 +42,10 @@ export interface FinanceObligation {
   amount: number;
   startMonth: string;
   endMonth: string | null;
+  dueDay: number;
+  /** The month `due` and `dueOn` are for. */
+  month: string;
+  dueOn: string;
   active: boolean;
   /** This month's amount; for salaries, what is left after advances. */
   due: number;
@@ -79,8 +83,10 @@ export interface AdvanceOptions {
 
 export interface FinanceMonth {
   month: string;
+  /** Collected this month. */
   income: number;
-  collected: number;
+  /** Due this month and not collected yet. */
+  expected: number;
   expenses: number;
   profit: number;
 }
@@ -92,7 +98,7 @@ export interface FinanceOverview {
   today: string;
   summary: {
     income: number;
-    collected: number;
+    expected: number;
     fixedObligations: number;
     expenses: number;
     expensesPaid: number;
@@ -108,5 +114,7 @@ export interface FinanceOverview {
   trend: FinanceMonth[];
   contracts: FinanceContract[];
   obligations: FinanceObligation[];
+  /** Last month's obligations with no payment recorded. */
+  carried: FinanceObligation[];
   bills: FinanceBill[];
 }

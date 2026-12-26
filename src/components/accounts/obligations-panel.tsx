@@ -3,6 +3,7 @@
 import { HandCoins, Pencil, Plus, Trash2 } from "lucide-react";
 import { financeApi } from "@/api/finance.api";
 import type { AccountsPanelProps } from "@/components/accounts/accounts-workspace";
+import { PaidToggle } from "@/components/accounts/paid-toggle";
 import { EmptyState } from "@/components/shared/empty-state";
 import { SectionPanel } from "@/components/shared/section-panel";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +14,7 @@ import {
   formatMoney,
   formatMonth,
 } from "@/lib/finance-schedule";
-import { obligationName } from "@/lib/finance-statement";
+import { dueLabel, obligationName } from "@/lib/finance-statement";
 
 export function ObligationsPanel({ data, run, open }: AccountsPanelProps) {
   const { t, locale } = useTranslation();
@@ -62,6 +63,16 @@ export function ObligationsPanel({ data, run, open }: AccountsPanelProps) {
                               })
                             : t("accounts.ongoing")
                         }`}
+                    {item.active && !bill ? (
+                      <>
+                        {` · ${dueLabel(item, t)}`}
+                        {item.dueOn < data.today ? (
+                          <span className="font-semibold text-destructive">
+                            {` · ${t("accounts.late")}`}
+                          </span>
+                        ) : null}
+                      </>
+                    ) : null}
                     {item.remaining > 0
                       ? ` · ${t("accounts.remaining", { amount: money(item.remaining) })}`
                       : ""}
@@ -71,18 +82,7 @@ export function ObligationsPanel({ data, run, open }: AccountsPanelProps) {
                   {money(bill?.amount ?? item.due)}
                 </span>
                 {bill ? (
-                  bill.paidOn ? (
-                    <Badge variant="success">{t("accounts.paid")}</Badge>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="max-sm:h-10"
-                      onClick={() => open({ kind: "payBill", bill })}
-                    >
-                      {t("accounts.pay")}
-                    </Button>
-                  )
+                  <PaidToggle bill={bill} run={run} open={open} />
                 ) : item.active ? (
                   <Button
                     size="sm"
