@@ -43,9 +43,6 @@ import {
   yearTrend,
 } from "./finance-summary";
 
-const total = (values: Record<string, unknown> | undefined) =>
-  Object.values(values ?? {}).reduce<number>((sum, v) => sum + (Number(v) || 0), 0);
-
 @Injectable()
 export class FinanceService {
   constructor(
@@ -219,7 +216,7 @@ export class FinanceService {
   }
 
   /**
-   * Each employee's net salary from the current payroll profiles.
+   * Each employee's basic salary, the same figure the payroll page pays.
    * shortcut: basic salary is read as a monthly figure, convert it if daily/hourly staff are added.
    */
   private async salaries(companyId: string) {
@@ -236,17 +233,7 @@ export class FinanceService {
         | SalaryPayload
         | undefined;
       if (!p) return [];
-      const net =
-        total({
-          basic: p.basicSalary,
-          bonuses: p.bonuses,
-          commission: p.commission,
-          incentives: p.incentives,
-          manual: p.manualAdjustments,
-        }) +
-        total(p.allowances) -
-        total(p.deductions);
-      return [{ id, name, net: Math.round(net * 100) / 100 }];
+      return [{ id, name, net: Math.round((p.basicSalary || 0) * 100) / 100 }];
     });
   }
 

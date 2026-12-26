@@ -8,7 +8,6 @@ import {
   policyJson,
 } from "../../lib/payroll-defaults";
 import type { PolicyPayload } from "../payroll.types";
-import type { PayrollRule } from "../../lib/payroll-engine-types";
 
 type LateTier = { afterMinutes: number; dayFraction: number };
 
@@ -179,42 +178,5 @@ export class PayrollPoliciesService {
       data: { enabled },
     });
     return this.rules(companyId);
-  }
-
-  /** Engine-shaped rules for payslip calculation. */
-  async loadEngineRules(companyId: string): Promise<PayrollRule[]> {
-    await this.ensureRules(companyId);
-    const rows = await this.prisma.payrollRule.findMany({ where: { companyId } });
-    return rows.map((row, index) => {
-      const p = (row.payload ?? {}) as Record<string, unknown>;
-      const when = (p.when ?? {}) as Record<string, unknown>;
-      const then = (p.then ?? {}) as Record<string, unknown>;
-      const now = new Date().toISOString();
-      return {
-        id: row.id,
-        name: String(p.name ?? row.labelKey ?? row.code),
-        enabled: row.enabled,
-        priority: Number(p.priority ?? (index + 1) * 10),
-        when: {
-          field: String(when.field ?? "late_minutes") as PayrollRule["when"]["field"],
-          operator: String(when.operator ?? "gt") as PayrollRule["when"]["operator"],
-          value: Number(when.value ?? 0),
-        },
-        then: {
-          action: String(then.action ?? "deduct_fixed") as PayrollRule["then"]["action"],
-          amount: Number(then.amount ?? 0),
-        },
-        description: String(p.description ?? ""),
-        companyId,
-        createdAt: row.createdAt?.toISOString?.() ?? now,
-        updatedAt: row.updatedAt?.toISOString?.() ?? now,
-        createdBy: "system",
-        updatedBy: "system",
-        deletedAt: null,
-        isArchived: false,
-        version: row.version,
-        metadata: {},
-      };
-    });
   }
 }

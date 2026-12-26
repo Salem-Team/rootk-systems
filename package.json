@@ -1,6 +1,6 @@
 {
   "name": "rootk-systems",
-  "version": "1.0.110",
+  "version": "1.0.111",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
@@ -13,7 +13,7 @@
     "smoke": "node scripts/smoke-check.js",
     "verify:profile": "node scripts/profile-api-test.mjs",
     "verify:payroll": "npx --yes tsx scripts/verify-payroll-engine.ts",
-    "verify:payroll:multi": "npx --yes tsx scripts/verify-payroll-multi.ts",
+    "verify:payroll:multi": "npx --yes tsx scripts/verify-payroll-multi.ts && npx --yes tsx scripts/verify-payroll-basic.ts",
     "verify:finance": "npx --yes tsx scripts/verify-finance.ts",
     "verify:deductions": "npx --yes tsx scripts/verify-work-deduction-policy.ts",
     "verify:geo": "npx --yes tsx scripts/verify-geo.ts",

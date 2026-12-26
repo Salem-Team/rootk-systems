@@ -5,6 +5,7 @@ import {
   normalizeRunStatus,
   periodBoundsFor,
   roundMoney,
+  SALARY_DUE_DAY,
 } from "../payroll.helpers";
 import { PayrollPoliciesService } from "./payroll-policies.service";
 import { PayrollSalaryService } from "./payroll-salary.service";
@@ -171,7 +172,7 @@ export class PayrollPeriodService {
           payDate: period.payDate,
           workingDays: period.workingDays,
           cycle: "monthly" as const,
-          paymentDay: 28,
+          paymentDay: SALARY_DUE_DAY,
         },
         runStatus,
         source: "stored" as PeriodPayslipSource,
@@ -193,7 +194,7 @@ export class PayrollPeriodService {
         payDate: live.period.payDate,
         workingDays: live.period.workingDays,
         cycle: "monthly" as const,
-        paymentDay: 28,
+        paymentDay: SALARY_DUE_DAY,
       },
       runStatus,
       source: "live" as PeriodPayslipSource,

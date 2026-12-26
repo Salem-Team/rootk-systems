@@ -1,3 +1,5 @@
+import type { SalaryPayload } from "./payroll.types";
+
 export const RUN_STEPS = [
   "draft",
   "hr_review",
@@ -103,3 +105,16 @@ export function shiftPeriodId(periodId: string, deltaMonths: number): string {
 }
 
 export type PeriodBounds = ReturnType<typeof periodBoundsFor>;
+
+/** Company rule: pay is the basic salary alone, no additions or attendance cuts. */
+export function basicSalaryOnly(profile: SalaryPayload): SalaryPayload {
+  return {
+    ...profile,
+    allowances: {},
+    bonuses: 0,
+    commission: 0,
+    incentives: 0,
+    manualAdjustments: 0,
+    deductions: {},
+  };
+}
