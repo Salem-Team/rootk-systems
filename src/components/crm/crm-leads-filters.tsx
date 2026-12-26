@@ -18,6 +18,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { isAdminRole } from "@/constants/roles";
 import type { CrmLeadFilterFacets } from "@/lib/crm/lead-filter-facets";
 import { emptyLeadFilterFacets } from "@/lib/crm/lead-filter-facets";
 import { canFilterCrmByOwner } from "@/lib/crm/lead-filters";
@@ -80,7 +81,7 @@ function FilterControls({
   feedbackTypes = [],
   showOwnerFilter,
   hasActiveFilters,
-  showDeletedStatus = false,
+  isAdmin = false,
   facets,
   resultCount,
   lockedKeys,
@@ -94,7 +95,8 @@ function FilterControls({
   feedbackTypes?: CrmFeedbackType[];
   showOwnerFilter: boolean;
   hasActiveFilters: boolean;
-  showDeletedStatus?: boolean;
+  /** Deleted and lost leads are admin-only. */
+  isAdmin?: boolean;
   facets: CrmLeadFilterFacets;
   resultCount?: number;
   lockedKeys?: Array<"status" | "followUp">;
@@ -130,25 +132,27 @@ function FilterControls({
           stacked && "flex-col items-stretch"
         )}
       >
-        <Button
-          type="button"
-          size="sm"
-          variant={lostActive ? "destructive" : "outline"}
-          className={cn(
-            "h-11 touch-manipulation rounded-xl px-3 font-semibold sm:h-9",
-            stacked && "w-full",
-            !lostActive &&
-              "border-rose-300/80 text-rose-700 hover:bg-rose-50 hover:text-rose-800 dark:border-rose-500/40 dark:text-rose-300"
-          )}
-          onClick={() =>
-            setLostFilter(lostActive ? undefined : "any")
-          }
-        >
-          {t("crm.filters.lostChip")}
-          <LtrNum className="ms-1.5 font-mono text-[12px] tabular-nums">
-            {facets.lost}
-          </LtrNum>
-        </Button>
+        {isAdmin ? (
+          <Button
+            type="button"
+            size="sm"
+            variant={lostActive ? "destructive" : "outline"}
+            className={cn(
+              "h-11 touch-manipulation rounded-xl px-3 font-semibold sm:h-9",
+              stacked && "w-full",
+              !lostActive &&
+                "border-rose-300/80 text-rose-700 hover:bg-rose-50 hover:text-rose-800 dark:border-rose-500/40 dark:text-rose-300"
+            )}
+            onClick={() =>
+              setLostFilter(lostActive ? undefined : "any")
+            }
+          >
+            {t("crm.filters.lostChip")}
+            <LtrNum className="ms-1.5 font-mono text-[12px] tabular-nums">
+              {facets.lost}
+            </LtrNum>
+          </Button>
+        ) : null}
         {hasActiveFilters ? (
           <div
             className={cn(
@@ -211,7 +215,7 @@ function FilterControls({
               <SelectItem value="all">
                 {withCount(t("crm.filters.allStatuses"), facets.total)}
               </SelectItem>
-              {(showDeletedStatus
+              {(isAdmin
                 ? [...STATUSES, "deleted" as const]
                 : STATUSES
               ).map((s) => (
@@ -330,34 +334,36 @@ function FilterControls({
           </Select>
         ) : null}
 
-        <Select
-          value={filters.lossReason || "all"}
-          onValueChange={(v) =>
-            setLostFilter(v === "all" ? undefined : v)
-          }
-        >
-          <SelectTrigger
-            className={cn(
-              triggerClass,
-              !stacked && "sm:w-[170px]",
-              lostActive &&
-                "border-rose-400/80 text-rose-700 dark:border-rose-500/50 dark:text-rose-300"
-            )}
+        {isAdmin ? (
+          <Select
+            value={filters.lossReason || "all"}
+            onValueChange={(v) =>
+              setLostFilter(v === "all" ? undefined : v)
+            }
           >
-            <SelectValue placeholder={t("crm.filters.lostChip")} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t("crm.filters.noLostFilter")}</SelectItem>
-            <SelectItem value="any">
-              {withCount(t("crm.filters.anyLost"), facets.byLossReason.any ?? 0)}
-            </SelectItem>
-            {lossReasons.map((reason) => (
-              <SelectItem key={reason.id} value={reason.id}>
-                {withCount(reason.name, facets.byLossReason[reason.id] ?? 0)}
+            <SelectTrigger
+              className={cn(
+                triggerClass,
+                !stacked && "sm:w-[170px]",
+                lostActive &&
+                  "border-rose-400/80 text-rose-700 dark:border-rose-500/50 dark:text-rose-300"
+              )}
+            >
+              <SelectValue placeholder={t("crm.filters.lostChip")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("crm.filters.noLostFilter")}</SelectItem>
+              <SelectItem value="any">
+                {withCount(t("crm.filters.anyLost"), facets.byLossReason.any ?? 0)}
               </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+              {lossReasons.map((reason) => (
+                <SelectItem key={reason.id} value={reason.id}>
+                  {withCount(reason.name, facets.byLossReason[reason.id] ?? 0)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : null}
 
         <Select
           value={filters.sort ?? "createdAt"}
@@ -440,7 +446,7 @@ export function CrmLeadsFilters({
   const { t } = useTranslation();
   const role = useSessionStore((s) => s.role);
   const showOwnerFilter = canFilterCrmByOwner({ canAssign, canViewOthers });
-  const showDeletedStatus = role === "admin";
+  const isAdmin = isAdminRole(role);
 
   const controls = (
     <FilterControls
@@ -450,7 +456,7 @@ export function CrmLeadsFilters({
       feedbackTypes={feedbackTypes}
       showOwnerFilter={showOwnerFilter}
       hasActiveFilters={hasActiveFilters}
-      showDeletedStatus={showDeletedStatus}
+      isAdmin={isAdmin}
       facets={facets}
       resultCount={resultCount}
       lockedKeys={lockedKeys}
@@ -491,6 +497,7 @@ export function CrmLeadsFilters({
               feedbackTypes={feedbackTypes}
               showOwnerFilter={showOwnerFilter}
               hasActiveFilters={hasActiveFilters}
+              isAdmin={isAdmin}
               lockedKeys={lockedKeys}
               facets={facets}
               resultCount={resultCount}

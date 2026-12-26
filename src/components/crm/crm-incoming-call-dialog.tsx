@@ -13,22 +13,16 @@ import {
 } from "@/components/ui/dialog";
 import { useTranslation } from "@/hooks/use-translation";
 import { BidiText } from "@/components/shared/bidi-text";
-import { displayCrmPhone } from "@/lib/crm/phone-links";
-import type { CrmLead } from "@/types/crm";
+import type { IncomingCallerCard } from "@/lib/crm/incoming-caller";
 
 interface CrmIncomingCallDialogProps {
-  lead: CrmLead | null;
+  lead: IncomingCallerCard | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onOpenLead: (leadId: string) => void;
 }
 
-function shown(value: string, empty: string) {
-  const text = value.trim();
-  return text || empty;
-}
-
-/** In-app card: who is calling, what they need, and their budget. */
+/** In-app card: who is calling, their last feedback, budget, request and industry. */
 export function CrmIncomingCallDialog({
   lead,
   open,
@@ -36,7 +30,6 @@ export function CrmIncomingCallDialog({
   onOpenLead,
 }: CrmIncomingCallDialogProps) {
   const { t } = useTranslation();
-  const empty = t("crm.call.incoming.empty");
 
   return (
     <Dialog open={open && Boolean(lead)} onOpenChange={onOpenChange}>
@@ -53,17 +46,17 @@ export function CrmIncomingCallDialog({
           <DialogBody className="space-y-3">
             <p className="flex items-center gap-2 text-sm text-muted-foreground" dir="ltr">
               <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              {displayCrmPhone(lead.phone, lead.phoneNormalized)}
+              {lead.phone}
             </p>
-            {lead.companyName.trim() ? (
-              <p className="text-sm text-foreground">{lead.companyName}</p>
+            {lead.company ? (
+              <p className="text-sm text-foreground">{lead.company}</p>
             ) : null}
             <div className="rounded-xl border border-border/70 bg-muted/50 px-3 py-2.5">
               <p className="text-xs text-muted-foreground">
-                {t("crm.call.incoming.request")}
+                {t("crm.call.incoming.feedback")}
               </p>
               <p className="mt-1 text-sm font-medium leading-relaxed">
-                {shown(lead.request, empty)}
+                <BidiText text={lead.feedback} />
               </p>
             </div>
             <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2.5">
@@ -71,7 +64,23 @@ export function CrmIncomingCallDialog({
                 {t("crm.call.incoming.budget")}
               </p>
               <p className="mt-1 text-lg font-semibold leading-snug text-foreground">
-                <BidiText text={shown(lead.budget, empty)} />
+                <BidiText text={lead.budget} />
+              </p>
+            </div>
+            <div className="rounded-xl border border-border/70 bg-muted/50 px-3 py-2.5">
+              <p className="text-xs text-muted-foreground">
+                {t("crm.call.incoming.request")}
+              </p>
+              <p className="mt-1 text-sm font-medium leading-relaxed">
+                <BidiText text={lead.request} />
+              </p>
+            </div>
+            <div className="rounded-xl border border-border/70 bg-muted/50 px-3 py-2.5">
+              <p className="text-xs text-muted-foreground">
+                {t("crm.call.incoming.industry")}
+              </p>
+              <p className="mt-1 text-sm font-medium leading-relaxed">
+                <BidiText text={lead.industry} />
               </p>
             </div>
           </DialogBody>

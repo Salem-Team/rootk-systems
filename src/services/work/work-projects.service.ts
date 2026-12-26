@@ -199,7 +199,7 @@ const localProjectPdfs = new Map<
   { fileName: string; uploadedAt: string; dataBase64: string }
 >();
 
-function readFileBase64(file: File): Promise<string> {
+export function readFileBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {

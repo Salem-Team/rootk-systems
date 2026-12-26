@@ -192,6 +192,20 @@ export class CrmController {
     );
   }
 
+  @Get("leads/caller-cards")
+  callerCards(
+    @CompanyId() companyId: string,
+    @ActorId() actorId: string,
+    @CurrentUser() user: JwtPayload,
+    @Query("phone") phone?: string
+  ) {
+    return this.service.callerCards(
+      companyId,
+      toDomainActor(user, actorId),
+      phone
+    );
+  }
+
   @Get("leads/duplicates")
   listDuplicatePhones(
     @CompanyId() companyId: string,
@@ -293,6 +307,17 @@ export class CrmController {
     return this.service.deleteLead(companyId, toDomainActor(user, actorId), id);
   }
 
+  @Post("leads/:id/restore")
+  @Roles(AppRole.admin)
+  restoreLead(
+    @CompanyId() companyId: string,
+    @ActorId() actorId: string,
+    @CurrentUser() user: JwtPayload,
+    @Param("id") id: string
+  ) {
+    return this.service.restoreLead(companyId, toDomainActor(user, actorId), id);
+  }
+
   @Post("leads/:id/quotation-exports")
   logQuotationExport(
     @CompanyId() companyId: string,
@@ -344,6 +369,17 @@ export class CrmController {
       id,
       body
     );
+  }
+
+  @Post("leads/:id/rings")
+  recordRing(
+    @CompanyId() companyId: string,
+    @ActorId() actorId: string,
+    @CurrentUser() user: JwtPayload,
+    @Param("id") id: string,
+    @Body() body: Record<string, unknown>
+  ) {
+    return this.service.recordRing(companyId, toDomainActor(user, actorId), id, body);
   }
 
   @Post("leads/:id/feedback")

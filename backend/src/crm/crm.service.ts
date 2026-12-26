@@ -155,6 +155,10 @@ export class CrmService {
     return this.leads.deleteLead(companyId, actor, id);
   }
 
+  restoreLead(companyId: string, actor: Actor, id: string) {
+    return this.leads.restoreLead(companyId, actor, id);
+  }
+
   bulkLeads(companyId: string, actor: Actor, body: Record<string, unknown>) {
     return this.leads.bulkLeads(companyId, actor, body);
   }
@@ -210,6 +214,10 @@ export class CrmService {
     return this.phoneLookup.matchByPhone(companyId, actor, phone);
   }
 
+  callerCards(companyId: string, actor: Actor, phone: string | undefined) {
+    return this.phoneLookup.callerCards(companyId, actor, phone);
+  }
+
   listDuplicatePhones(companyId: string, actor: Actor) {
     return this.phoneLookup.listDuplicateGroups(companyId, actor);
   }
@@ -221,6 +229,15 @@ export class CrmService {
     body: Record<string, unknown>
   ) {
     return this.calls.recordCall(companyId, actor, leadId, body);
+  }
+
+  recordRing(
+    companyId: string,
+    actor: Actor,
+    leadId: string,
+    body: Record<string, unknown>
+  ) {
+    return this.calls.recordRing(companyId, actor, leadId, body);
   }
 
   listClientRequests(

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { CrmLossReasonPayload } from "@/components/crm/crm-loss-reason-dialog";
+import { isAdminRole } from "@/constants/roles";
 import { useTranslation } from "@/hooks/use-translation";
 import { CRM_UPDATED_EVENT } from "@/lib/events";
 import { formatMaybeDateTime } from "@/lib/crm/format";
@@ -11,8 +12,10 @@ import {
   getCrmFeedbackList,
   getCrmLead,
   getCrmLeadTimeline,
+  restoreCrmLead,
   updateCrmLead,
 } from "@/services/crm.service";
+import { useSessionStore } from "@/stores/session-store";
 import type { Employee } from "@/types";
 import type {
   CrmActivityType,
@@ -31,6 +34,8 @@ interface UseCrmLeadSheetArgs {
   employees: Employee[];
   feedbackTypes: CrmFeedbackType[];
   onChanged?: () => void;
+  /** The lead stopped being visible to this user, e.g. an employee just marked it lost. */
+  onHidden?: () => void;
 }
 
 export function useCrmLeadSheet({
@@ -41,8 +46,10 @@ export function useCrmLeadSheet({
   employees,
   feedbackTypes,
   onChanged,
+  onHidden,
 }: UseCrmLeadSheetArgs) {
   const { t } = useTranslation();
+  const isAdmin = useSessionStore((s) => isAdminRole(s.role));
   const [lead, setLead] = useState<CrmLead | null>(null);
   const [timeline, setTimeline] = useState<CrmLeadActivity[]>([]);
   const [feedback, setFeedback] = useState<CrmLeadFeedback[]>([]);
@@ -147,6 +154,13 @@ export function useCrmLeadSheet({
     ? (employeeMap.get(lead.ownerEmployeeId) ?? t("crm.leads.unassigned"))
     : t("crm.leads.unassigned");
 
+  function refreshAfterChange(stageId?: string) {
+    const lost = stageId && stageMap.get(stageId)?.category === "lost";
+    if (lost && !isAdmin) onHidden?.();
+    else void reload();
+    onChanged?.();
+  }
+
   async function applyStageChange(
     stageId: string,
     payload?: CrmLossReasonPayload
@@ -173,8 +187,7 @@ export function useCrmLeadSheet({
     toast.success(t("crm.toast.leadUpdated"));
     setLossReasonOpen(false);
     setPendingLostStageId(null);
-    void reload();
-    onChanged?.();
+    refreshAfterChange(stageId);
   }
 
   async function changeStage(stageId: string) {
@@ -192,6 +205,20 @@ export function useCrmLeadSheet({
   async function confirmLossReason(payload: CrmLossReasonPayload) {
     if (!pendingLostStageId) return;
     await applyStageChange(pendingLostStageId, payload);
+  }
+
+  async function restore() {
+    if (!lead) return;
+    setSaving(true);
+    const res = await restoreCrmLead(lead.id);
+    setSaving(false);
+    if (!res.success) {
+      toast.error(res.message ?? t("crm.errors.saveFailed"));
+      return;
+    }
+    toast.success(t("crm.toast.leadRestored"));
+    void reload();
+    onChanged?.();
   }
 
   async function saveActivity() {
@@ -275,9 +302,12 @@ export function useCrmLeadSheet({
     feedbackTypeMap,
     reload,
     stage,
+    isAdmin,
     ownerName,
     changeStage,
     confirmLossReason,
+    restore,
+    refreshAfterChange,
     saveActivity,
     saveFollowUp,
   };

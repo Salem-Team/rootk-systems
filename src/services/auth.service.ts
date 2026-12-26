@@ -20,6 +20,8 @@ import { AppRole } from "@/constants/roles";
 import { isProtectedAdminAccount } from "@/lib/protected-accounts";
 import { permissionsRepository } from "@/repositories/permissions.repository";
 import { isApiMode } from "@/lib/env";
+import { rootkCallInsight } from "@/lib/native/call-insight";
+import { stopPushNotifications } from "@/lib/native/push-notifications";
 import { DEMO_PASSWORD } from "@/lib/demo-auth";
 import {
   getLocalCredential,
@@ -386,6 +388,9 @@ export async function refreshAccessToken(): Promise<
 export async function signOutSession(): Promise<ApiResponse<boolean>> {
   try {
     if (isApiMode() && useSessionStore.getState().accessToken) {
+      await stopPushNotifications();
+      // The ringing card reads this cache even when nobody is signed in.
+      await rootkCallInsight.syncIncomingLeads({ index: "" }).catch(() => undefined);
       await logoutRemote(useSessionStore.getState().refreshToken);
     }
     useSessionStore.getState().signOut();

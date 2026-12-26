@@ -1,29 +1,21 @@
-import { buildIncomingCallerIndex } from "@/lib/crm/incoming-caller";
+import type { ApiResponse } from "@/types";
+import type { CrmLeadRing } from "@/types/crm";
+import {
+  buildIncomingCallerIndex,
+  type IncomingCallerLabels,
+  type IncomingCallerLead,
+} from "@/lib/crm/incoming-caller";
 import { displayCrmPhone } from "@/lib/crm/phone-links";
+import { loadLocalNotifications } from "@/lib/native/local-notifications";
 import { isNativeApp, nativePlatform } from "@/lib/native/platform";
 import {
   rootkCallInsight,
   type IncomingCallEvent,
   type IncomingLeadCardInput,
 } from "@/lib/native/call-insight";
-import type { CrmLead } from "@/types/crm";
 
 const CHANNEL_ID = "crm_incoming_calls_v2";
 const NOTIFICATION_ID = 420_001;
-
-type LocalNotificationsPlugin = typeof import("@capacitor/local-notifications").LocalNotifications;
-
-let pluginPromise: Promise<LocalNotificationsPlugin | null> | null = null;
-
-async function notifications(): Promise<LocalNotificationsPlugin | null> {
-  if (!isNativeApp()) return null;
-  if (!pluginPromise) {
-    pluginPromise = import("@capacitor/local-notifications")
-      .then((mod) => mod.LocalNotifications)
-      .catch(() => null);
-  }
-  return pluginPromise;
-}
 
 export function incomingCallsSupported(): boolean {
   return isNativeApp() && nativePlatform() === "android";
@@ -33,6 +25,8 @@ export type IncomingCallReadiness = {
   screening: boolean;
   overlay: boolean;
   phone: boolean;
+  /** Android hides calls from saved contacts from us without this. */
+  contacts: boolean;
   notifications: boolean;
 };
 
@@ -40,6 +34,7 @@ const notReady: IncomingCallReadiness = {
   screening: false,
   overlay: false,
   phone: false,
+  contacts: false,
   notifications: false,
 };
 
@@ -48,21 +43,31 @@ export function incomingCallerReady(readiness: IncomingCallReadiness): boolean {
     readiness.screening &&
     readiness.overlay &&
     readiness.phone &&
+    readiness.contacts &&
     readiness.notifications
   );
+}
+
+/** Older installs do not report it, and asking them again would never end. */
+function contactsReadable(state: string | undefined): boolean {
+  return state === undefined || state === "granted";
 }
 
 export async function ensureIncomingCallAccess(): Promise<void> {
   if (!incomingCallsSupported()) return;
   try {
     const current = await rootkCallInsight.checkPermissions();
-    if (current.callLog !== "granted" || current.phoneState !== "granted") {
+    if (
+      current.callLog !== "granted" ||
+      current.phoneState !== "granted" ||
+      !contactsReadable(current.contacts)
+    ) {
       await rootkCallInsight.requestPermissions();
     }
   } catch {
     /* runtime permission UI unavailable */
   }
-  const plugin = await notifications();
+  const plugin = (await loadLocalNotifications())?.LocalNotifications;
   if (!plugin) return;
   try {
     const current = await plugin.checkPermissions();
@@ -77,14 +82,16 @@ export async function readIncomingCallReadiness(): Promise<IncomingCallReadiness
   if (!incomingCallsSupported()) return notReady;
   const caps = await readIncomingCapabilities();
   let phone = false;
+  let contacts = false;
   try {
     const perms = await rootkCallInsight.checkPermissions();
     phone = perms.callLog === "granted" && perms.phoneState === "granted";
+    contacts = contactsReadable(perms.contacts);
   } catch {
     phone = false;
   }
   let notificationsGranted = false;
-  const plugin = await notifications();
+  const plugin = (await loadLocalNotifications())?.LocalNotifications;
   if (plugin) {
     try {
       const current = await plugin.checkPermissions();
@@ -97,6 +104,7 @@ export async function readIncomingCallReadiness(): Promise<IncomingCallReadiness
     screening: caps.screening,
     overlay: caps.overlay,
     phone,
+    contacts,
     notifications: notificationsGranted,
   };
 }
@@ -121,16 +129,8 @@ export async function replayRecentIncomingCall(): Promise<void> {
 }
 
 export async function syncIncomingLeadCache(
-  leads: CrmLead[],
-  labels: {
-    rtl: boolean;
-    title: string;
-    request: string;
-    budget: string;
-    empty: string;
-    open: string;
-    hide: string;
-  }
+  leads: IncomingCallerLead[],
+  labels: IncomingCallerLabels
 ): Promise<void> {
   if (!incomingCallsSupported()) return;
   const index = buildIncomingCallerIndex(leads, labels, displayCrmPhone);
@@ -140,6 +140,32 @@ export async function syncIncomingLeadCache(
     });
   } catch {
     /* native index unavailable until the Android build includes it */
+  }
+}
+
+let savingRings = false;
+
+/** Send finished rings to the server. A ring stays on the phone until it is accepted. */
+export async function saveIncomingRings(
+  save: (ring: CrmLeadRing) => Promise<ApiResponse<unknown>>
+): Promise<void> {
+  if (!incomingCallsSupported() || savingRings) return;
+  savingRings = true;
+  try {
+    const { rings } = await rootkCallInsight.getIncomingRings();
+    for (const ring of rings) {
+      const res = await save(ring);
+      // Client deleted or moved to someone else: resending can never succeed.
+      const refused = ["NOT_FOUND", "FORBIDDEN", "VALIDATION_ERROR"].includes(
+        res.error?.code ?? ""
+      );
+      if (!res.success && !refused) break;
+      await rootkCallInsight.removeIncomingRings({ ids: [ring.id] });
+    }
+  } catch {
+    /* older install, or offline: retried on the next open */
+  } finally {
+    savingRings = false;
   }
 }
 
@@ -245,7 +271,7 @@ export async function notifyIncomingLead(input: {
   title: string;
   body: string;
 }): Promise<void> {
-  const plugin = await notifications();
+  const plugin = (await loadLocalNotifications())?.LocalNotifications;
   if (!plugin) return;
   try {
     const current = await plugin.checkPermissions();
@@ -279,7 +305,7 @@ export async function notifyIncomingLead(input: {
 }
 
 export async function cancelIncomingLeadNotification(): Promise<void> {
-  const plugin = await notifications();
+  const plugin = (await loadLocalNotifications())?.LocalNotifications;
   if (!plugin) return;
   try {
     await plugin.cancel({ notifications: [{ id: NOTIFICATION_ID }] });

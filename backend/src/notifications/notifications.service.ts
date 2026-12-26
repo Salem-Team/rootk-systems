@@ -6,6 +6,7 @@ import {
   Prisma,
 } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
+import { PushService } from "./push.service";
 import { auditFields } from "../common/mappers";
 import {
   companyAllowsCategory,
@@ -56,7 +57,10 @@ function mapNotification(row: {
 
 @Injectable()
 export class NotificationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly push: PushService
+  ) {}
 
   async list(
     companyId: string,
@@ -122,6 +126,8 @@ export class NotificationsService {
         updatedBy: actorId,
       },
     });
+    // Not awaited: a slow or failing push must never hold up the action itself.
+    void this.push.deliver(row);
     return mapNotification(row);
   }
 

@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { canCrm } from "@/lib/crm-policies";
 import { ensurePaginatedLeads } from "@/lib/crm-normalize";
-import { emitCrmOpenLead } from "@/lib/events";
 import { getCrmLeads } from "@/services/crm.service";
 import { useSessionStore } from "@/stores/session-store";
 import type { CrmLead, PaginatedLeads } from "@/types/crm";
@@ -92,7 +91,6 @@ export function useNavbarClientSearch() {
   }
 
   function openLead(lead: CrmLead) {
-    emitCrmOpenLead(lead.id);
     router.push(`/crm?lead=${encodeURIComponent(lead.id)}`);
     setOpen(false);
   }

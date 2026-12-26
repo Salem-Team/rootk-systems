@@ -18,12 +18,14 @@ export {
 } from "@/services/crm/crm-business-types.service";
 
 export {
+  getAllCrmLeads,
   getCrmLeads,
   getCrmLeadCounts,
   getCrmLead,
   createCrmLead,
   updateCrmLead,
   removeCrmLead,
+  restoreCrmLead,
   bulkUpdateCrmLeads,
 } from "@/services/crm/crm-leads.service";
 

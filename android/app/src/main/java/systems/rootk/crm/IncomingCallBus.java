@@ -65,24 +65,28 @@ final class IncomingCallBus {
         active = true;
         IncomingLeadIndex.Card card = IncomingLeadIndex.match(context, raw);
         String leadId = card == null ? "" : card.leadId;
+        IncomingRingLog.ring(context, leadId, raw);
         deliver(raw, "ringing", leadId);
         if (card == null) return;
-        // Overlay does not pause the dialer. The activity is a second chance when
-        // the system hides overlays behind the incoming-call screen.
-        IncomingLeadOverlay.show(context, card);
-        IncomingLeadActivity.present(context, card);
+        // The phone app covers other activities, so the activity is only the fallback.
+        if (!IncomingLeadOverlay.show(context, card)) {
+            IncomingLeadActivity.present(context, card);
+        }
         IncomingCallNotifier.showCard(context, card);
     }
 
-    static synchronized void publishOffhook() {
+    static synchronized void publishOffhook(Context context) {
+        IncomingRingLog.offhook(context);
         if (!active) return;
         deliver(pendingNumber, "offhook", pendingLeadId);
     }
 
     static synchronized void publishIdle(Context context) {
+        IncomingRingLog.idle(context);
         if (!active) return;
         active = false;
         deliver(pendingNumber, "idle", pendingLeadId);
+        IncomingLeadOverlay.hideSoon();
         IncomingCallNotifier.relax(context);
     }
 

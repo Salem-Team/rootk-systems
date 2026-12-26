@@ -23,6 +23,7 @@ import { PreferencesModule } from "./preferences/preferences.module";
 import { TargetsModule } from "./targets/targets.module";
 import { OrganicAdsModule } from "./organic-ads/organic-ads.module";
 import { CrmModule } from "./crm/crm.module";
+import { FinanceModule } from "./finance/finance.module";
 import { DailyPlanModule } from "./daily-plan/daily-plan.module";
 
 @Module({
@@ -49,6 +50,7 @@ import { DailyPlanModule } from "./daily-plan/daily-plan.module";
     OrganicAdsModule,
     CrmModule,
     DailyPlanModule,
+    FinanceModule,
   ],
   providers: [
     /** Order matters: JWT must hydrate `request.user` before permission checks. */

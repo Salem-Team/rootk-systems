@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import type { CrmHubTab } from "@/components/crm/crm-hub-sidebar";
 import { useCrmHubLoaders } from "@/hooks/use-crm-hub-loaders";
 import { useLiveReload } from "@/hooks/use-live-reload";
@@ -12,7 +13,7 @@ import {
   ensurePaginatedLeads,
   ensureSalesPerformance,
 } from "@/lib/crm-normalize";
-import { CRM_OPEN_LEAD_EVENT, CRM_UPDATED_EVENT } from "@/lib/events";
+import { CRM_UPDATED_EVENT } from "@/lib/events";
 import type { ListPageSize } from "@/lib/list-pagination";
 import { useSessionStore } from "@/stores/session-store";
 import type { Employee } from "@/types";
@@ -29,6 +30,28 @@ import type {
   PaginatedActivities,
   PaginatedLeads,
 } from "@/types/crm";
+
+/** What the CRM page was showing, kept in the browser history entry. */
+type CrmView = {
+  tab: CrmHubTab;
+  leadsView: "cards" | "table";
+  coldCallsView: "cards" | "table";
+  leadFilters: CrmLeadFilters;
+  overviewOwnerEmployeeId?: string;
+  activityPage: number;
+};
+
+function savedView(): CrmView | undefined {
+  return typeof window === "undefined" ? undefined : window.history.state?.crmView;
+}
+
+function sameSurface(a: CrmView, b: CrmView): boolean {
+  return (
+    a.tab === b.tab &&
+    a.leadsView === b.leadsView &&
+    a.coldCallsView === b.coldCallsView
+  );
+}
 
 export function useCrmHub() {
   const role = useSessionStore((s) => s.role);
@@ -52,12 +75,16 @@ export function useCrmHub() {
   const canViewReports = canCrm(role, "view_reports", permissions);
   const canViewDashboard = canCrm(role, "view_dashboard", permissions);
 
+  /** Set when coming back to, or reloading, an entry that was already used. */
+  const [restored] = useState(savedView);
   const [tab, setTab] = useState<CrmHubTab>(
-    canViewDashboard ? "dashboard" : "leads"
+    restored?.tab ?? (canViewDashboard ? "dashboard" : "leads")
   );
-  const [leadsView, setLeadsView] = useState<"cards" | "table">("cards");
+  const [leadsView, setLeadsView] = useState<"cards" | "table">(
+    restored?.leadsView ?? "cards"
+  );
   const [coldCallsView, setColdCallsView] = useState<"cards" | "table">(
-    "cards"
+    restored?.coldCallsView ?? "cards"
   );
   const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -81,7 +108,7 @@ export function useCrmHub() {
   const [activitiesPage, setActivitiesPage] = useState<PaginatedActivities>(
     () => ensurePaginatedActivities(null)
   );
-  const [activityPage, setActivityPage] = useState(1);
+  const [activityPage, setActivityPage] = useState(restored?.activityPage ?? 1);
   const [activityPageSize, setActivityPageSize] =
     useState<ListPageSize>(20);
   const [feedback, setFeedback] = useState<CrmLeadFeedback[]>([]);
@@ -91,62 +118,88 @@ export function useCrmHub() {
   const [dashFilters, setDashFilters] = useState<CrmDashboardFilters>({
     range: "this_month",
   });
-  const [leadFilters, setLeadFilters] = useState<CrmLeadFilters>({
-    page: 1,
-    pageSize: 20,
-    sort: "createdAt",
-    order: "desc",
-    recordType: "lead",
-  });
+  const [leadFilters, setLeadFilters] = useState<CrmLeadFilters>(
+    restored?.leadFilters ?? {
+      page: 1,
+      pageSize: 20,
+      sort: "createdAt",
+      order: "desc",
+      recordType: "lead",
+    }
+  );
   /** Owner filter for leads / cold-call stage cards — local only so counts update without reload. */
   const [overviewOwnerEmployeeId, setOverviewOwnerEmployeeId] = useState<
     string | undefined
-  >();
+  >(restored?.overviewOwnerEmployeeId);
   const [createRecordType, setCreateRecordType] = useState<"lead" | "cold_call">(
     "lead"
   );
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingLead, setEditingLead] = useState<CrmLead | null>(null);
-  const [viewLeadId, setViewLeadId] = useState<string | null>(null);
-  const [viewLeadTab, setViewLeadTab] = useState("overview");
   const [profileEmployeeId, setProfileEmployeeId] = useState<string | null>(
     null
   );
 
-  const openViewLead = useCallback((id: string, tab = "overview") => {
-    setViewLeadTab(tab);
-    setViewLeadId(id);
-  }, []);
+  const searchParams = useSearchParams();
+  const viewLeadId = searchParams.get("lead")?.trim() || null;
+  const viewLeadTab =
+    searchParams.get("tab") === "clientRequests"
+      ? "requests"
+      : searchParams.get("sheet") || "overview";
 
-  const closeViewLead = useCallback(() => {
-    setViewLeadId(null);
-    setViewLeadTab("overview");
-  }, []);
+  const view = useMemo<CrmView>(
+    () => ({ tab, leadsView, coldCallsView, leadFilters, overviewOwnerEmployeeId, activityPage }),
+    [tab, leadsView, coldCallsView, leadFilters, overviewOwnerEmployeeId, activityPage]
+  );
+
+  // Each history entry remembers its CRM view. A new tab or table is a new entry;
+  // filters and paging update the current one.
+  useEffect(() => {
+    const saved = savedView();
+    const state = { crmView: view, crmLead: window.history.state?.crmLead };
+    if (!saved || sameSurface(saved, view)) window.history.replaceState(state, "");
+    else window.history.pushState({ crmView: view }, "");
+  }, [view, viewLeadId]);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const lead = params.get("lead");
-    if (lead) {
-      const sheet = params.get("sheet");
-      openViewLead(
-        lead,
-        sheet === "requests" || params.get("tab") === "clientRequests"
-          ? "requests"
-          : "overview"
+    function onBack() {
+      const saved = savedView();
+      if (!saved) return;
+      setTab(saved.tab);
+      setLeadsView(saved.leadsView);
+      setColdCallsView(saved.coldCallsView);
+      setLeadFilters((prev) =>
+        sameLeadFilters(prev, saved.leadFilters) ? prev : saved.leadFilters
       );
+      setOverviewOwnerEmployeeId(saved.overviewOwnerEmployeeId);
+      setActivityPage(saved.activityPage);
     }
+    window.addEventListener("popstate", onBack);
+    return () => window.removeEventListener("popstate", onBack);
+  }, []);
 
-    function onOpenLead(event: Event) {
-      const detail = (event as CustomEvent<{ id?: string; tab?: string } | string>)
-        .detail;
-      const id = (typeof detail === "string" ? detail : detail?.id)?.trim();
-      const tab = typeof detail === "string" ? undefined : detail?.tab;
-      if (id) openViewLead(id, tab || "overview");
-    }
-    window.addEventListener(CRM_OPEN_LEAD_EVENT, onOpenLead);
-    return () => window.removeEventListener(CRM_OPEN_LEAD_EVENT, onOpenLead);
-  }, [openViewLead]);
+  const openViewLead = useCallback(
+    (id: string, sheet = "overview") => {
+      const params = new URLSearchParams({ lead: id });
+      if (sheet !== "overview") params.set("sheet", sheet);
+      window.history.pushState({ crmView: view, crmLead: true }, "", `/crm?${params}`);
+    },
+    [view]
+  );
+
+  const closingLeadRef = useRef(false);
+  useEffect(() => {
+    closingLeadRef.current = false;
+  }, [viewLeadId]);
+
+  const closeViewLead = useCallback(() => {
+    if (closingLeadRef.current) return;
+    closingLeadRef.current = true;
+    // Opened from this list: closing is the same as pressing back.
+    if (window.history.state?.crmLead) window.history.back();
+    else window.history.replaceState({ crmView: view }, "", "/crm");
+  }, [view]);
 
   const {
     loadCore,
@@ -627,7 +680,6 @@ export function useCrmHub() {
     createRecordType,
     viewLeadId,
     viewLeadTab,
-    setViewLeadId,
     openViewLead,
     closeViewLead,
     profileEmployeeId,

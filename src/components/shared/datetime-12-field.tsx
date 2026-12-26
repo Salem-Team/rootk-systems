@@ -201,7 +201,7 @@ export function DateTime12Field({
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogContent
               className={cn(
-                "z-[80] flex max-h-[min(92dvh,100%)] w-full flex-col gap-0 overflow-hidden p-0",
+                "z-[80] flex max-h-[min(92dvh,100%)] w-[90%] flex-col gap-0 overflow-hidden p-0",
                 "inset-x-[5%] bottom-[max(0.75rem,env(safe-area-inset-bottom))] top-auto max-w-none translate-x-0 translate-y-0",
                 "rounded-[1.35rem] border-border/70 shadow-2xl",
                 "data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",

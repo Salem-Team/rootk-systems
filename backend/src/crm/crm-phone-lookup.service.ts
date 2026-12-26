@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { isAdminRole } from "../common/roles";
 import { assertCap, type Actor } from "./crm-access";
 import { mapLead } from "./crm-mappers";
 import { searchCanonicalFromQuery, summarizeLead } from "./crm-phone";
@@ -27,7 +28,7 @@ export class CrmPhoneLookupService {
     }
 
     const ownerIds = await this.shared.resolveOwnerIds(companyId, actor);
-    const owner = this.shared.scopeOwnerFilter(actor, ownerIds);
+    const owner = this.shared.visibleLeadFilter(actor, ownerIds);
     const row =
       (await this.prisma.crmLead.findFirst({
         where: {
@@ -50,7 +51,7 @@ export class CrmPhoneLookupService {
 
     if (row) return { lead: mapLead(row), ownedByOther: false };
 
-    if (ownerIds === null) return { lead: null, ownedByOther: false };
+    if (ownerIds === null && isAdminRole(actor.role)) return { lead: null, ownedByOther: false };
 
     const hidden = await this.prisma.crmLead.findFirst({
       where: {
@@ -61,6 +62,59 @@ export class CrmPhoneLookupService {
       select: { id: true },
     });
     return { lead: null, ownedByOther: Boolean(hidden) };
+  }
+
+  /**
+   * What a seller needs while a client is ringing. Every callable client in
+   * scope, or only the one behind `phone`. Best match first.
+   */
+  async callerCards(
+    companyId: string,
+    actor: Actor,
+    phone: string | undefined
+  ) {
+    assertCap(actor, "view");
+    const canonical = phone ? searchCanonicalFromQuery(phone) : null;
+    if (phone && !canonical) return [];
+    const rows = await this.prisma.crmLead.findMany({
+      where: {
+        companyId,
+        deletedAt: null,
+        status: { not: "archived" },
+        ...(await this.shared.ownerScope(companyId, actor)),
+        ...(canonical ? phoneIdentityWhere(canonical) : {}),
+      },
+      orderBy: [{ recordType: "asc" }, { status: "asc" }, { updatedAt: "desc" }],
+      include: {
+        businessType: { select: { name: true } },
+        feedback: {
+          where: {
+            deletedAt: null,
+            // Dialled calls add an empty "Other" row; it says nothing about the client.
+            NOT: {
+              customerFeedback: "",
+              feedbackType: { name: { equals: "Other", mode: "insensitive" } },
+            },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          include: { feedbackType: { select: { name: true } } },
+        },
+      },
+    });
+    return rows.map((row) => {
+      const last = row.feedback[0];
+      return {
+        lead: mapLead(row),
+        businessType: row.businessType?.name ?? "",
+        lastFeedback: last
+          ? {
+              text: last.customerFeedback.trim() || last.feedbackType.name,
+              at: last.createdAt.toISOString(),
+            }
+          : null,
+      };
+    });
   }
 
   async listDuplicateGroups(companyId: string, actor: Actor) {

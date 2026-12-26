@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Navbar } from "@/components/layout/navbar";
+import { AppUpdateBanner } from "@/components/layout/app-update-banner";
 import { UserViewBanner } from "@/components/layout/user-view-banner";
 import {
   MobileBottomNav,
@@ -62,6 +63,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <Navbar />
           <UserViewBanner />
+          <AppUpdateBanner />
           <main
             id="main-content"
             tabIndex={-1}

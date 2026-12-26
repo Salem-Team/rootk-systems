@@ -44,7 +44,7 @@ interface CrmFeedbackFormProps {
   lead: CrmLead | null;
   stages: CrmStage[];
   feedbackTypes?: CrmFeedbackType[];
-  onSaved?: () => void;
+  onSaved?: (stageId: string) => void;
 }
 
 function ChoiceChip({
@@ -274,6 +274,29 @@ export function CrmFeedbackForm({
     const detailsTrim = lossReasonDetails.trim();
 
     setSaving(true);
+    // Lead fields first: once the feedback marks it lost, an employee can no longer edit it.
+    const nextNotes =
+      needsLossReason && detailsTrim
+        ? appendLossReasonNote(lead.notes ?? "", reasonName, detailsTrim)
+        : undefined;
+    const requestTrim = request.trim();
+    const budgetTrim = budget.trim();
+    const requestDirty = requestTrim !== (lead.request ?? "").trim();
+    const budgetDirty = budgetTrim !== (lead.budget ?? "").trim();
+
+    if (nextNotes !== undefined || requestDirty || budgetDirty) {
+      const patch = await updateCrmLead(lead.id, {
+        ...(nextNotes !== undefined ? { notes: nextNotes } : {}),
+        ...(requestDirty ? { request: requestTrim } : {}),
+        ...(budgetDirty ? { budget: budgetTrim } : {}),
+      });
+      if (!patch.success) {
+        setSaving(false);
+        toast.error(patch.message ?? t("crm.errors.saveFailed"));
+        return;
+      }
+    }
+
     const res = await addCrmLeadFeedback(lead.id, {
       feedbackTypeId: needsLossReason ? lossReasonTypeId : undefined,
       customerFeedback,
@@ -300,32 +323,10 @@ export function CrmFeedbackForm({
       return;
     }
 
-    const nextNotes =
-      needsLossReason && detailsTrim
-        ? appendLossReasonNote(lead.notes ?? "", reasonName, detailsTrim)
-        : undefined;
-    const requestTrim = request.trim();
-    const budgetTrim = budget.trim();
-    const requestDirty = requestTrim !== (lead.request ?? "").trim();
-    const budgetDirty = budgetTrim !== (lead.budget ?? "").trim();
-
-    if (nextNotes !== undefined || requestDirty || budgetDirty) {
-      const patch = await updateCrmLead(lead.id, {
-        ...(nextNotes !== undefined ? { notes: nextNotes } : {}),
-        ...(requestDirty ? { request: requestTrim } : {}),
-        ...(budgetDirty ? { budget: budgetTrim } : {}),
-      });
-      if (!patch.success) {
-        setSaving(false);
-        toast.error(patch.message ?? t("crm.errors.saveFailed"));
-        return;
-      }
-    }
-
     setSaving(false);
     toast.success(t("crm.toast.feedbackAdded"));
     onOpenChange(false);
-    onSaved?.();
+    onSaved?.(stageId);
   }
 
   return (

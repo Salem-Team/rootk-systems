@@ -32,7 +32,7 @@ export function buildLeadWhere(
   const where: Prisma.CrmLeadWhereInput = {
     companyId,
     recordType: resolveRecordTypeFilter(query.recordType),
-    ...shared.scopeOwnerFilter(actor, ownerIds),
+    ...shared.visibleLeadFilter(actor, ownerIds),
     ...deletedLeadVisibility(actor, query),
   };
 

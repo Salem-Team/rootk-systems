@@ -1,6 +1,7 @@
 /** Actor identity + capability checks shared across all CRM domain services. */
 import { ForbiddenException } from "@nestjs/common";
-import type { AppRoleName } from "../common/roles";
+import { CrmStageCategory, type Prisma } from "@prisma/client";
+import { isAdminRole, type AppRoleName } from "../common/roles";
 import { canCrm, type CrmCapability } from "../lib/crm-policies";
 import {
   resolveDataAccessScope,
@@ -35,6 +36,12 @@ export function canViewOthersLeads(actor: Actor) {
 
 export function canInspectOtherOwners(actor: Actor) {
   return crmLeadAccessScope(actor) !== "own";
+}
+
+/** Lost leads are admin-only. Everyone else gets them filtered out of every lead read. */
+export function hideLostLeads(actor: Actor): Prisma.CrmLeadWhereInput {
+  if (isAdminRole(actor.role)) return {};
+  return { NOT: { stage: { is: { category: CrmStageCategory.lost } } } };
 }
 
 export function ownerIdAllowed(

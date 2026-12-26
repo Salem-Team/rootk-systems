@@ -4,6 +4,7 @@ import {
   CrmLeadSource,
   CrmLeadStatus,
   CrmNextAction,
+  CrmStageCategory,
   type Prisma,
 } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
@@ -183,13 +184,21 @@ export class CrmLeadUpdateService {
                 : null)
             : current.lossReasonTypeId,
       };
-      await this.shared.applyStageSideEffects(
+      const stage = await this.shared.applyStageSideEffects(
         companyId,
         stageId,
         patch.lossReasonTypeId,
         patch
       );
       data.stage = { connect: { id: stageId } };
+      if (
+        stage.category === CrmStageCategory.lost &&
+        stageId !== current.stageId &&
+        !body.nextFollowUpAt
+      ) {
+        data.nextAction = CrmNextAction.none;
+        data.nextFollowUpAt = null;
+      }
       if (patch.status) data.status = patch.status;
       if (patch.convertedAt !== undefined) data.convertedAt = patch.convertedAt;
       if (patch.lossReasonTypeId !== undefined) {

@@ -8,8 +8,18 @@ import { CrmIncomingCallDialog } from "@/components/crm/crm-incoming-call-dialog
 import { CrmIncomingCallEnable } from "@/components/crm/crm-incoming-call-enable";
 import { useHasAnyPermission } from "@/hooks/use-permission";
 import { useTranslation } from "@/hooks/use-translation";
+import { businessTypeLabel } from "@/lib/crm/business-type-label";
+import {
+  buildIncomingCallerIndex,
+  callerBudget,
+  splitCallerRequest,
+  matchIncomingCaller,
+  type IncomingCallerCard,
+  type IncomingCallerLabels,
+  type IncomingCallerLead,
+} from "@/lib/crm/incoming-caller";
 import { displayCrmPhone } from "@/lib/crm/phone-links";
-import { CRM_UPDATED_EVENT, emitCrmOpenLead } from "@/lib/events";
+import { CRM_UPDATED_EVENT } from "@/lib/events";
 import {
   activateIncomingCaller,
   cancelIncomingLeadNotification,
@@ -21,61 +31,57 @@ import {
   presentIncomingLeadCard,
   readIncomingCallReadiness,
   replayRecentIncomingCall,
+  saveIncomingRings,
   startIncomingCallWatch,
   stopIncomingCallWatch,
   syncIncomingLeadCache,
   type IncomingCallReadiness,
 } from "@/lib/native/incoming-call";
-import { matchCrmLeadByPhone } from "@/services/crm/crm-calls.service";
-import { getCrmLeads } from "@/services/crm/crm-leads.service";
-import type { CrmLead, CrmLeadStatus, CrmRecordType } from "@/types/crm";
+import { getCrmCallerCards, recordCrmLeadRing } from "@/services/crm/crm-calls.service";
+import type { CrmCallerCard } from "@/types/crm";
+
+type Translate = ReturnType<typeof useTranslation>["t"];
 
 function tail(phone: string) {
   return phone.replace(/\D/g, "").slice(-9);
 }
 
-function clip(value: string, max = 160) {
-  const text = value.trim();
-  if (text.length <= max) return text;
-  return `${text.slice(0, max - 1)}…`;
+/** Card texts in the reader's language, shared by the cache, the live card and the dialog. */
+function describe(card: CrmCallerCard, t: Translate, locale: string): IncomingCallerLead {
+  const { lead, businessType, lastFeedback } = card;
+  const date = lastFeedback
+    ? new Intl.DateTimeFormat(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
+        day: "numeric",
+        month: "short",
+      }).format(new Date(lastFeedback.at))
+    : "";
+  const wanted = splitCallerRequest(lead.request ?? "");
+  const field = businessType && businessTypeLabel(businessType, t);
+  return {
+    ...lead,
+    request: wanted.request,
+    budget: callerBudget(lead.budget ?? "", (tier) => t(`crm.requestBudget.budgetTiers.${tier}`)),
+    industry: [...new Set([field, wanted.industry])].filter(Boolean).join(" - "),
+    feedback: lastFeedback ? `${date}: ${lastFeedback.text}` : "",
+  };
 }
 
-async function loadCallableLeads(): Promise<CrmLead[] | null> {
-  const items: CrmLead[] = [];
-  let loaded = false;
-  const recordTypes: CrmRecordType[] = ["lead", "cold_call"];
-  const statuses: CrmLeadStatus[] = ["active", "inactive"];
-  for (const recordType of recordTypes) {
-    for (const status of statuses) {
-      for (let page = 1; page <= 20; page += 1) {
-        let res;
-        try {
-          res = await getCrmLeads({
-            status,
-            recordType,
-            page,
-            pageSize: 100,
-            sort: "updatedAt",
-            order: "desc",
-          });
-        } catch {
-          return loaded ? items : null;
-        }
-        if (!res.success) return loaded ? items : null;
-        loaded = true;
-        const batch = res.data?.items ?? [];
-        items.push(...batch);
-        const totalPages = res.data?.totalPages ?? page;
-        const size = res.data?.pageSize || 100;
-        if (batch.length < size || page >= totalPages) break;
-      }
-    }
-  }
-  return items;
+function cardLabels(t: Translate, locale: string): IncomingCallerLabels {
+  return {
+    rtl: locale === "ar",
+    title: t("crm.call.incoming.title"),
+    request: t("crm.call.incoming.request"),
+    budget: t("crm.call.incoming.budget"),
+    industry: t("crm.call.incoming.industry"),
+    feedback: t("crm.call.incoming.feedback"),
+    empty: t("crm.call.incoming.empty"),
+    open: t("crm.call.incoming.open"),
+    hide: t("crm.call.incoming.hide"),
+  };
 }
 
 /**
- * While a client is ringing, show what they asked for and their budget.
+ * While a client is ringing, show their last feedback, budget, request and industry.
  * The native layer matches a cached copy so it still works when the call
  * screen pauses the WebView.
  */
@@ -99,7 +105,7 @@ export function CrmIncomingCallHost() {
   const syncRef = useRef<() => Promise<void>>(async () => undefined);
   const activatingRef = useRef(false);
   const askedRef = useRef(false);
-  const [lead, setLead] = useState<CrmLead | null>(null);
+  const [lead, setLead] = useState<IncomingCallerCard | null>(null);
   const [open, setOpen] = useState(false);
   const [enableOpen, setEnableOpen] = useState(false);
   const [activating, setActivating] = useState(false);
@@ -111,7 +117,6 @@ export function CrmIncomingCallHost() {
     void dismissIncomingLeadCard();
     void cancelIncomingLeadNotification();
     routerRef.current.push(`/crm?lead=${encodeURIComponent(leadId)}`);
-    emitCrmOpenLead(leadId);
   }, []);
 
   const onActivate = useCallback(async () => {
@@ -140,18 +145,14 @@ export function CrmIncomingCallHost() {
     const recent = recentRef;
 
     async function syncCache() {
+      const res = await getCrmCallerCards();
+      if (cancelled || !res.success) return;
       const translate = tRef.current;
-      const leads = await loadCallableLeads();
-      if (cancelled || !leads) return;
-      await syncIncomingLeadCache(leads, {
-        rtl: localeRef.current === "ar",
-        title: translate("crm.call.incoming.title"),
-        request: translate("crm.call.incoming.request"),
-        budget: translate("crm.call.incoming.budget"),
-        empty: translate("crm.call.incoming.empty"),
-        open: translate("crm.call.incoming.open"),
-        hide: translate("crm.call.incoming.hide"),
-      });
+      const language = localeRef.current;
+      await syncIncomingLeadCache(
+        res.data.map((card) => describe(card, translate, language)),
+        cardLabels(translate, language)
+      );
     }
 
     async function reveal(number: string, force = false) {
@@ -161,31 +162,36 @@ export function CrmIncomingCallHost() {
       if (!force && recent.current.tail === digits && now - recent.current.at < 8_000) return;
       recent.current = { tail: digits, at: now };
       const my = ++tokenRef.current;
-      const res = await matchCrmLeadByPhone(number);
+      const res = await getCrmCallerCards(number);
       if (cancelled || my !== tokenRef.current) return;
-      const matched = res.success ? res.data?.lead : null;
-      if (!matched) return;
+      const match = res.success ? res.data[0] : undefined;
+      if (!match) return;
 
-      const translate = tRef.current;
-      const empty = translate("crm.call.incoming.empty");
-      const request = clip(matched.request) || empty;
-      const budget = clip(matched.budget) || empty;
+      const labels = cardLabels(tRef.current, localeRef.current);
+      const matched = describe(match, tRef.current, localeRef.current);
+      const index = buildIncomingCallerIndex([matched], labels, displayCrmPhone);
+      const card = matchIncomingCaller(index, number) ?? Object.values(index.byTail)[0];
+      if (!card) return;
       await presentIncomingLeadCard({
-        leadId: matched.id,
-        title: translate("crm.call.incoming.title"),
-        name: matched.name,
-        phone: displayCrmPhone(matched.phone, matched.phoneNormalized),
-        company: matched.companyName.trim(),
-        requestLabel: translate("crm.call.incoming.request"),
-        request,
-        budgetLabel: translate("crm.call.incoming.budget"),
-        budget,
-        openLabel: translate("crm.call.incoming.open"),
-        dismissLabel: translate("crm.call.incoming.hide"),
-        rtl: localeRef.current === "ar",
+        leadId: card.id,
+        title: labels.title,
+        name: card.name,
+        phone: card.phone,
+        company: card.company,
+        requestLabel: labels.request,
+        request: card.request,
+        budgetLabel: labels.budget,
+        budget: card.budget,
+        industryLabel: labels.industry,
+        industry: card.industry,
+        feedbackLabel: labels.feedback,
+        feedback: card.feedback,
+        openLabel: labels.open,
+        dismissLabel: labels.hide,
+        rtl: labels.rtl,
       });
       if (cancelled || my !== tokenRef.current) return;
-      setLead(matched);
+      setLead(card);
       setOpen(true);
     }
 
@@ -207,6 +213,10 @@ export function CrmIncomingCallHost() {
     void (async () => {
       detach = await listenForIncomingCalls(
         (event) => {
+          if (event.state === "offhook" || event.state === "idle") {
+            void saveIncomingRings(recordCrmLeadRing);
+            return;
+          }
           if (event.state === "open" && event.leadId) {
             openLead(event.leadId);
             return;
@@ -231,6 +241,7 @@ export function CrmIncomingCallHost() {
       }
       await startIncomingCallWatch();
       void syncCache();
+      void saveIncomingRings(recordCrmLeadRing);
       const pending = await consumePendingIncomingCall();
       if (pending?.leadId && pending.state === "open") openLead(pending.leadId);
       else if (pending?.number) void reveal(pending.number, true);
@@ -238,6 +249,7 @@ export function CrmIncomingCallHost() {
       const appHandle = await App.addListener("appStateChange", ({ isActive }) => {
         if (!isActive) return;
         void syncCache();
+        void saveIncomingRings(recordCrmLeadRing);
         void replayRecentIncomingCall();
         void refreshReadiness();
       });

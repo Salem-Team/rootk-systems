@@ -327,7 +327,7 @@ export function UserPermissionsPanel() {
           "surface-panel min-w-0 max-w-full overflow-x-clip",
           !mobileDetailOpen && "hidden lg:block",
           mobileDetailOpen &&
-            "max-lg:fixed max-lg:inset-x-0 max-lg:top-[var(--chrome-h)] max-lg:bottom-0 max-lg:z-30 max-lg:flex max-lg:flex-col max-lg:overflow-hidden max-lg:rounded-none max-lg:border-0 max-lg:bg-background max-lg:shadow-none"
+            "max-lg:fixed max-lg:inset-x-0 max-lg:top-[var(--chrome-sticky-top)] max-lg:bottom-0 max-lg:z-30 max-lg:flex max-lg:flex-col max-lg:overflow-hidden max-lg:rounded-none max-lg:border-0 max-lg:bg-background max-lg:shadow-none"
         )}
       >
         {!detail ? (

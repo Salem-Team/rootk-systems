@@ -1,7 +1,9 @@
 import {
+  fetchCrmCallerCards,
   fetchCrmLeadMatch,
   fetchCrmPhoneDuplicates,
   postCrmLeadCall,
+  postCrmLeadRing,
 } from "@/api/crm.api";
 import { isApiMode } from "@/lib/env";
 import { canonicalPhoneOrNull } from "@/lib/phone-normalize";
@@ -9,17 +11,25 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import { leadCallSchema, type LeadCallInput } from "@/schemas/crm.schema";
 import { fromError, ok } from "@/services/api-result";
 import { simulateDelay } from "@/services/fake-api";
-import { crmLeadRepository } from "@/repositories/crm.repository";
+import {
+  crmBusinessTypeRepository,
+  crmFeedbackTypeRepository,
+  crmLeadFeedbackRepository,
+  crmLeadRepository,
+} from "@/repositories/crm.repository";
 import type { ApiResponse } from "@/types";
 import type {
   CrmCall,
+  CrmCallerCard,
   CrmLead,
+  CrmLeadRing,
   CrmPhoneDuplicateGroup,
   CrmPhoneMatchResult,
 } from "@/types/crm";
 import { assertCap, assertLeadAccess, resolveCrmOwnerIds } from "@/services/crm/crm-shared";
-import { getWorkEmployeeId } from "@/stores/session-store";
-import { addCrmLeadFeedback } from "@/services/crm/crm-activities.service";
+import { getWorkEmployeeId, useSessionStore } from "@/stores/session-store";
+import { resolveAccountFullName } from "@/lib/user-display-name";
+import { addCrmLeadActivity, addCrmLeadFeedback } from "@/services/crm/crm-activities.service";
 
 const localCallsByExternalId = new Map<string, CrmCall>();
 
@@ -53,6 +63,54 @@ export async function matchCrmLeadByPhone(
     return ok({ lead: null, ownedByOther: false });
   } catch (error) {
     return fromError(error, null);
+  }
+}
+
+/** Callable clients with their industry and last feedback; one client when `phone` is given. */
+export async function getCrmCallerCards(
+  phone?: string
+): Promise<ApiResponse<CrmCallerCard[]>> {
+  if (isApiMode()) return fetchCrmCallerCards(phone);
+  try {
+    assertCap("view");
+    const canonical = phone ? canonicalPhoneOrNull(phone) : null;
+    if (phone && !canonical) return ok([]);
+    const [leads, feedback, feedbackTypes, businessTypes, allowed] = await Promise.all([
+      crmLeadRepository.findAll(),
+      crmLeadFeedbackRepository.findAll(),
+      crmFeedbackTypeRepository.findAll(),
+      crmBusinessTypeRepository.findAll(),
+      resolveCrmOwnerIds(),
+    ]);
+    return ok(
+      leads
+        .filter(
+          (lead) =>
+            lead.status !== "archived" &&
+            ownerVisible(lead, allowed) &&
+            (!canonical || leadOwnsCanonical(lead, canonical))
+        )
+        .map((lead) => {
+          const last = feedback
+            .filter((row) => row.leadId === lead.id)
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+          return {
+            lead,
+            businessType:
+              businessTypes.find((type) => type.id === lead.businessTypeId)?.name ?? "",
+            lastFeedback: last
+              ? {
+                  text:
+                    last.customerFeedback.trim() ||
+                    (feedbackTypes.find((type) => type.id === last.feedbackTypeId)?.name ?? ""),
+                  at: last.createdAt,
+                }
+              : null,
+          };
+        })
+    );
+  } catch (error) {
+    return fromError(error, []);
   }
 }
 
@@ -113,8 +171,11 @@ export async function recordCrmLeadCall(
       callAnswered: answered,
       notes: parsed.notes ?? "",
       customerFeedback: parsed.notes ?? "",
-      nextAction: parsed.nextAction ?? "none",
-      nextFollowUpAt: parsed.nextFollowUpAt,
+      nextAction:
+        parsed.nextAction && parsed.nextAction !== "none"
+          ? parsed.nextAction
+          : lead.nextAction,
+      nextFollowUpAt: parsed.nextFollowUpAt ?? lead.nextFollowUpAt,
     });
     const now = new Date().toISOString();
     const recorded: CrmCall = {
@@ -143,6 +204,22 @@ export async function recordCrmLeadCall(
   } catch (error) {
     return fromError(error, null);
   }
+}
+
+/** Put "the client rang <seller>" on the client's timeline. Safe to send twice. */
+export async function recordCrmLeadRing(
+  ring: CrmLeadRing
+): Promise<ApiResponse<{ ok: boolean } | null>> {
+  if (isApiMode()) return postCrmLeadRing(ring);
+  const seller = resolveAccountFullName(useSessionStore.getState().user) || "";
+  const saved = await addCrmLeadActivity(ring.leadId, {
+    type: "call",
+    title: `العميل رن على ${seller}`,
+    description:
+      ring.status === "answered" ? "تم الرد" : ring.status === "missed" ? "لم يتم الرد" : "",
+    occurredAt: new Date(ring.at).toISOString(),
+  });
+  return { ...saved, data: { ok: saved.success } };
 }
 
 export function duplicateFromError(error: {

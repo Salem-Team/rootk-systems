@@ -1,7 +1,8 @@
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { CrmLeadStatus, CrmStageCategory, type Prisma } from "@prisma/client";
+import { isAdminRole } from "../common/roles";
 import { PrismaService } from "../prisma/prisma.service";
-import { assertCap, canInspectOtherOwners, canViewOthersLeads, ownerIdAllowed, type Actor } from "./crm-access";
+import { assertCap, canInspectOtherOwners, canViewOthersLeads, hideLostLeads, ownerIdAllowed, type Actor } from "./crm-access";
 import {
   buildPipelineBreakdown,
   buildSalesPerformance,
@@ -138,6 +139,7 @@ export class CrmPerformanceService {
             ownerEmployeeId: employeeId,
             deletedAt: null,
             recordType: "lead",
+            ...hideLostLeads(actor),
           },
         },
         orderBy: { occurredAt: "desc" },
@@ -151,6 +153,7 @@ export class CrmPerformanceService {
             ownerEmployeeId: employeeId,
             deletedAt: null,
             recordType: "lead",
+            ...hideLostLeads(actor),
           },
         },
         orderBy: { createdAt: "desc" },
@@ -192,7 +195,9 @@ export class CrmPerformanceService {
         pendingFollowUps,
       },
       pipeline,
-      leads: profileLeads,
+      leads: isAdminRole(actor.role)
+        ? profileLeads
+        : profileLeads.filter((lead) => lead.stageCategory !== "lost"),
       recentActivities: activities.map(mapLeadActivity),
       feedback: feedback.map(mapLeadFeedback),
     };

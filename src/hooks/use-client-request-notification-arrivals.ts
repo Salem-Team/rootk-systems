@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { notificationVars } from "@/components/notifications/notification-item-helpers";
 import { useNotifications } from "@/hooks/use-notifications";
 import { useTranslation } from "@/hooks/use-translation";
-import { emitCrmOpenLead, emitNotificationsUpdated, emitOpenClientRequest } from "@/lib/events";
+import { emitNotificationsUpdated, emitOpenClientRequest } from "@/lib/events";
 import { translateOrFallback } from "@/lib/i18n-content";
 import { resolveNotificationHref } from "@/lib/notification-href";
 import { isNotificationUnread } from "@/lib/notification-utils";
@@ -14,6 +14,7 @@ import {
   bindLocalNotificationOpen,
   presentLocalNotification,
 } from "@/lib/native/present-local-notification";
+import { startPushNotifications } from "@/lib/native/push-notifications";
 import { useSessionStore } from "@/stores/session-store";
 import type { TranslationPath } from "@/i18n";
 import type { AppNotification } from "@/types";
@@ -82,18 +83,13 @@ function openHref(href: string): void {
   if (requestId) {
     window.setTimeout(() => emitOpenClientRequest(requestId), 80);
   }
-  const leadId = url.searchParams.get("lead")?.trim();
-  if (url.pathname === "/crm" && leadId) {
-    emitCrmOpenLead(
-      leadId,
-      url.searchParams.get("sheet") === "requests" ? "requests" : "overview"
-    );
-  }
 }
 
 /** Bell + toast + phone banner when a client request notification arrives. */
 export function useClientRequestNotificationArrivals() {
   const { items, loading, markRead } = useNotifications();
+  const signedIn = useSessionStore((s) => s.authenticated);
+  const impersonating = useSessionStore((s) => Boolean(s.impersonation));
   const userId = useSessionStore((s) => s.user.id);
   const { t, locale } = useTranslation();
   const router = useRouter();
@@ -159,6 +155,20 @@ export function useClientRequestNotificationArrivals() {
   useEffect(() => {
     void bindLocalNotificationOpen((detail) => openStored(detail));
   }, [openStored]);
+
+  useEffect(() => {
+    if (!signedIn || !userId || impersonating) return;
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    void startPushNotifications(openStored).then((fn) => {
+      if (cancelled) fn();
+      else stop = fn;
+    });
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, [impersonating, openStored, signedIn, userId]);
 
   useEffect(() => {
     if (loading || !userId) return;

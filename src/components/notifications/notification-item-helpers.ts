@@ -43,6 +43,8 @@ export function notificationVars(
     (item.bodyKey === "notifications.crmFollowUpSoonBody" ||
       item.bodyKey === "notifications.crmFollowUpAdvanceBody" ||
       item.bodyKey === "notifications.crmFollowUpDueBody" ||
+      item.titleKey === "notifications.crmFollowUpHourTitle" ||
+      item.titleKey === "notifications.crmFollowUpLateTitle" ||
       item.titleKey === "notifications.crmFollowUpAdvanceTitle" ||
       item.titleKey === "notifications.crmFollowUpDueTitle" ||
       item.titleKey === "notifications.crmFollowUpSoonTitle") &&

@@ -9,6 +9,7 @@ import {
 import type { ListPageSize } from "@/lib/list-pagination";
 import { getWorkforceEmployees } from "@/services/employees.service";
 import {
+  getAllCrmLeads,
   getCrmActivities,
   getCrmBusinessTypes,
   getCrmDashboard,
@@ -143,16 +144,14 @@ export function useCrmHubLoaders({
   }, [setDelayCount]);
 
   const loadPipeline = useCallback(async () => {
-    const res = await getCrmLeads({
-      page: 1,
-      pageSize: 500,
+    const res = await getAllCrmLeads({
       status: "active",
       sort: "updatedAt",
       order: "desc",
       recordType: "lead",
     });
     if (res.success) {
-      setPipelineLeads(ensurePaginatedLeads(res.data).items);
+      setPipelineLeads(res.data);
     } else {
       setPipelineLeads([]);
     }
@@ -161,7 +160,7 @@ export function useCrmHubLoaders({
   const loadActivities = useCallback(async () => {
     const [actRes, leadsRes] = await Promise.all([
       getCrmActivities(activityPage, activityPageSize),
-      getCrmLeads({ page: 1, pageSize: 100, recordType: "lead" }),
+      getAllCrmLeads({ recordType: "lead" }),
     ]);
     if (actRes.success) {
       setActivitiesPage(ensurePaginatedActivities(actRes.data));
@@ -169,7 +168,7 @@ export function useCrmHubLoaders({
       setActivitiesPage(ensurePaginatedActivities(null));
     }
     if (leadsRes.success) {
-      setActivityLeads(ensurePaginatedLeads(leadsRes.data).items);
+      setActivityLeads(leadsRes.data);
     } else {
       setActivityLeads([]);
     }
@@ -183,12 +182,12 @@ export function useCrmHubLoaders({
   const loadFeedback = useCallback(async () => {
     const [fbRes, leadsRes] = await Promise.all([
       getCrmFeedbackList(),
-      getCrmLeads({ page: 1, pageSize: 100, recordType: "lead" }),
+      getAllCrmLeads({ recordType: "lead" }),
     ]);
     if (fbRes.success) setFeedback(ensureCrmList(fbRes.data));
     else setFeedback([]);
     if (leadsRes.success) {
-      setActivityLeads(ensurePaginatedLeads(leadsRes.data).items);
+      setActivityLeads(leadsRes.data);
     }
   }, [setFeedback, setActivityLeads]);
 

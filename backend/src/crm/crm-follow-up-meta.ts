@@ -1,10 +1,11 @@
-import type { Prisma } from "@prisma/client";
+import type { CrmNextAction, Prisma } from "@prisma/client";
 
 /** Legacy single-shot marker. Treated as the "due" slot for that timestamp. */
 export const FOLLOW_UP_REMINDER_META_KEY = "followUpReminderSentFor";
 export const FOLLOW_UP_REMINDER_SLOTS_KEY = "followUpReminderSlots";
 
-/** Fire the early reminder this long before the follow-up. */
+/** First reminder, then a second one closer to the follow-up. */
+export const FOLLOW_UP_HOUR_MS = 60 * 60 * 1000;
 export const FOLLOW_UP_ADVANCE_MS = 15 * 60 * 1000;
 /**
  * If the 60s poller misses the exact minute, still send the "now" reminder.
@@ -12,15 +13,28 @@ export const FOLLOW_UP_ADVANCE_MS = 15 * 60 * 1000;
  */
 export const FOLLOW_UP_DUE_GRACE_MS = 3 * 60 * 1000;
 
-export const FOLLOW_UP_REMINDER_ACTIONS = ["call", "meeting"] as const;
+/** Still not done this long after its time: tell the seller it is late, once. */
+export const FOLLOW_UP_LATE_AFTER_MS = 15 * 60 * 1000;
+/** After this a missed "late" notice is dropped; the Delay tab still shows it. */
+export const FOLLOW_UP_LATE_UNTIL_MS = 75 * 60 * 1000;
 
-export type FollowUpReminderSlot = "advance" | "due";
+/** Every next action except "none": a scheduled date always deserves a reminder. */
+export const FOLLOW_UP_REMINDER_ACTIONS = [
+  "call",
+  "whatsapp",
+  "email",
+  "meeting",
+  "follow_up",
+  "send_proposal",
+] as const;
+
+export type FollowUpReminderSlot = "hour" | "advance" | "due" | "late";
 
 export function isRemindableFollowUpAction(action: string): boolean {
   return (FOLLOW_UP_REMINDER_ACTIONS as readonly string[]).includes(action);
 }
 
-/** Which one-shot reminders are due right now. Advance and due never overlap. */
+/** Which one-shot reminders are due right now. The slots never overlap. */
 export function dueReminderSlots(
   nextFollowUpAt: Date,
   now: Date
@@ -28,8 +42,13 @@ export function dueReminderSlots(
   const due = nextFollowUpAt.getTime();
   const clock = now.getTime();
   const slots: FollowUpReminderSlot[] = [];
+  const hourMark = due - FOLLOW_UP_HOUR_MS;
+  // Tight on purpose: a follow-up set for 40 minutes from now is not "in an hour".
+  if (clock >= hourMark && clock - hourMark <= FOLLOW_UP_DUE_GRACE_MS) slots.push("hour");
   if (clock >= due - FOLLOW_UP_ADVANCE_MS && clock < due) slots.push("advance");
   if (clock >= due && clock - due <= FOLLOW_UP_DUE_GRACE_MS) slots.push("due");
+  const late = clock - due;
+  if (late >= FOLLOW_UP_LATE_AFTER_MS && late <= FOLLOW_UP_LATE_UNTIL_MS) slots.push("late");
   return slots;
 }
 
@@ -38,6 +57,20 @@ export function asLeadMetadata(raw: unknown): Record<string, unknown> {
     return { ...(raw as Record<string, unknown>) };
   }
   return {};
+}
+
+/** Logging a call without a new date keeps the follow-up already planned on the lead. */
+export function callFollowUpPatch(
+  leadMetadata: unknown,
+  nextAction: CrmNextAction,
+  nextFollowUpAt: Date | null | undefined
+): Prisma.CrmLeadUpdateInput {
+  return {
+    ...(nextAction !== "none" ? { nextAction } : {}),
+    ...(nextFollowUpAt
+      ? { nextFollowUpAt, metadata: clearFollowUpReminderMeta(leadMetadata) }
+      : {}),
+  };
 }
 
 export function clearFollowUpReminderMeta(raw: unknown): Prisma.InputJsonValue {

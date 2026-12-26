@@ -1,5 +1,9 @@
-/** Phone tails used to match a ringing number to a CRM client. */
+import {
+  CRM_BUDGET_TIERS,
+  type CrmBudgetTier,
+} from "@/lib/crm/request-budget-presets";
 
+/** Phone tails used to match a ringing number to a CRM client. */
 export type IncomingCallerLead = {
   id: string;
   name: string;
@@ -8,6 +12,8 @@ export type IncomingCallerLead = {
   companyName?: string | null;
   request?: string | null;
   budget?: string | null;
+  industry?: string | null;
+  feedback?: string | null;
   contacts?: Array<{ phone?: string | null; phoneNormalized?: string | null }>;
 };
 
@@ -16,6 +22,8 @@ export type IncomingCallerLabels = {
   title: string;
   request: string;
   budget: string;
+  industry: string;
+  feedback: string;
   empty: string;
   open: string;
   hide: string;
@@ -28,18 +36,13 @@ export type IncomingCallerCard = {
   company: string;
   request: string;
   budget: string;
+  industry: string;
+  feedback: string;
 };
 
 export type IncomingCallerIndex = {
   rtl: boolean;
-  labels: {
-    title: string;
-    request: string;
-    budget: string;
-    empty: string;
-    open: string;
-    hide: string;
-  };
+  labels: Omit<IncomingCallerLabels, "rtl">;
   byTail: Record<string, IncomingCallerCard>;
 };
 
@@ -70,6 +73,35 @@ function clip(value: string, max = 180): string {
   return `${text.slice(0, max - 1)}…`;
 }
 
+const INDUSTRY_LINE = /^(?:المجال|Industry):\s*/;
+const OTHER_LINE = /^(?:المنتج|Products|تفاصيل|Details):\s*/;
+
+/**
+ * The request editor writes products, industry and details as labelled lines.
+ * Split the industry out; every other word the seller wrote is kept.
+ */
+export function splitCallerRequest(raw: string): { request: string; industry: string } {
+  const lines = raw.split("\n").map((line) => line.trim()).filter(Boolean);
+  const isIndustry = (line: string) => INDUSTRY_LINE.test(line);
+  return {
+    request: lines
+      .filter((line) => !isIndustry(line))
+      .map((line) => line.replace(OTHER_LINE, ""))
+      .join(" - "),
+    industry: lines
+      .filter(isIndustry)
+      .map((line) => line.replace(INDUSTRY_LINE, ""))
+      .join(" - "),
+  };
+}
+
+/** Stored tier codes become their label; anything typed by hand stays as typed. */
+export function callerBudget(raw: string, tierLabel: (tier: CrmBudgetTier) => string): string {
+  const text = raw.trim();
+  const tier = CRM_BUDGET_TIERS.find((code) => code === text);
+  return tier ? tierLabel(tier) : text.replace(/^custom:\s*/, "");
+}
+
 export function buildIncomingCallerIndex(
   leads: IncomingCallerLead[],
   labels: IncomingCallerLabels,
@@ -84,6 +116,8 @@ export function buildIncomingCallerIndex(
       company: (lead.companyName ?? "").trim(),
       request: clip(lead.request ?? "") || labels.empty,
       budget: clip(lead.budget ?? "") || labels.empty,
+      industry: clip(lead.industry ?? "") || labels.empty,
+      feedback: clip(lead.feedback ?? "") || labels.empty,
     };
     const values = [
       lead.phone,
@@ -99,18 +133,8 @@ export function buildIncomingCallerIndex(
       }
     }
   }
-  return {
-    rtl: labels.rtl,
-    labels: {
-      title: labels.title,
-      request: labels.request,
-      budget: labels.budget,
-      empty: labels.empty,
-      open: labels.open,
-      hide: labels.hide,
-    },
-    byTail,
-  };
+  const { rtl, ...texts } = labels;
+  return { rtl, labels: texts, byTail };
 }
 
 export function matchIncomingCaller(

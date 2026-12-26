@@ -36,6 +36,7 @@ export function CrmIncomingCallEnable({
     { ok: readiness?.screening === true, label: t("crm.call.incoming.stepScreening") },
     { ok: readiness?.overlay === true, label: t("crm.call.incoming.stepOverlay") },
     { ok: readiness?.phone === true, label: t("crm.call.incoming.stepPhone") },
+    { ok: readiness?.contacts === true, label: t("crm.call.incoming.stepContacts") },
     {
       ok: readiness?.notifications === true,
       label: t("crm.call.incoming.stepNotifications"),

@@ -2,17 +2,15 @@ package systems.rootk.crm;
 
 import android.Manifest;
 import android.app.role.RoleManager;
-import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.CallLog;
 import android.provider.Settings;
-import android.telephony.TelephonyManager;
 import androidx.activity.result.ActivityResult;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -21,6 +19,8 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Outbound talk-time lookup, plus one incoming number while it is ringing.
@@ -36,13 +36,15 @@ import com.getcapacitor.annotation.Permission;
         @Permission(
             alias = "phoneState",
             strings = { Manifest.permission.READ_PHONE_STATE }
+        ),
+        @Permission(
+            // Android screens calls from saved contacts for us only with this.
+            alias = "contacts",
+            strings = { Manifest.permission.READ_CONTACTS }
         )
     }
 )
 public class RootkCallInsightPlugin extends Plugin {
-
-    private BroadcastReceiver phoneReceiver;
-    private boolean watchStarted;
 
     @Override
     public void load() {
@@ -61,12 +63,6 @@ public class RootkCallInsightPlugin extends Plugin {
                 IncomingCallNotifier.cancel(getContext());
             }
         });
-        try {
-            registerPhoneReceiver();
-            watchStarted = true;
-        } catch (RuntimeException ignored) {
-            watchStarted = false;
-        }
     }
 
     @PluginMethod
@@ -155,22 +151,12 @@ public class RootkCallInsightPlugin extends Plugin {
     @PluginMethod
     public void startIncomingWatch(PluginCall call) {
         IncomingCallBus.setEmitter(this::emitIncoming);
-        if (!watchStarted) {
-            try {
-                registerPhoneReceiver();
-                watchStarted = true;
-            } catch (RuntimeException ignored) {
-                watchStarted = false;
-            }
-        }
         call.resolve();
     }
 
     @PluginMethod
     public void stopIncomingWatch(PluginCall call) {
         IncomingCallBus.setEmitter(null);
-        unregisterPhoneReceiver();
-        watchStarted = false;
         call.resolve();
     }
 
@@ -258,7 +244,25 @@ public class RootkCallInsightPlugin extends Plugin {
 
     @PluginMethod
     public void syncIncomingLeads(PluginCall call) {
-        IncomingLeadIndex.save(getContext(), call.getString("index", ""));
+        String index = call.getString("index", "");
+        IncomingLeadIndex.save(getContext(), index);
+        if (index.isEmpty()) IncomingRingLog.clear(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void getIncomingRings(PluginCall call) {
+        JSObject data = new JSObject();
+        data.put("rings", IncomingRingLog.settled(getContext()));
+        call.resolve(data);
+    }
+
+    @PluginMethod
+    public void removeIncomingRings(PluginCall call) {
+        Set<String> ids = new HashSet<>();
+        JSArray list = call.getArray("ids", new JSArray());
+        for (int i = 0; i < list.length(); i++) ids.add(list.optString(i));
+        IncomingRingLog.remove(getContext(), ids);
         call.resolve();
     }
 
@@ -271,19 +275,7 @@ public class RootkCallInsightPlugin extends Plugin {
     @PluginMethod
     public void showIncomingLeadCard(PluginCall call) {
         Context ctx = getContext();
-        IncomingLeadIndex.Card card = new IncomingLeadIndex.Card();
-        card.leadId = text(call, "leadId");
-        card.title = text(call, "title");
-        card.name = text(call, "name");
-        card.phone = text(call, "phone");
-        card.company = text(call, "company");
-        card.requestLabel = text(call, "requestLabel");
-        card.request = text(call, "request");
-        card.budgetLabel = text(call, "budgetLabel");
-        card.budget = text(call, "budget");
-        card.openLabel = text(call, "openLabel");
-        card.dismissLabel = text(call, "dismissLabel");
-        card.rtl = Boolean.TRUE.equals(call.getBoolean("rtl", true));
+        IncomingLeadIndex.Card card = IncomingLeadIndex.Card.fromJson(call.getData());
         boolean overlay = IncomingLeadOverlay.show(ctx, card);
         IncomingCallNotifier.showCard(ctx, card);
         JSObject data = new JSObject();
@@ -312,50 +304,6 @@ public class RootkCallInsightPlugin extends Plugin {
         }
     }
 
-    private void registerPhoneReceiver() {
-        if (phoneReceiver != null) return;
-        Context ctx = getContext();
-        if (ctx == null) return;
-        phoneReceiver = new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                if (intent == null) return;
-                if (!TelephonyManager.ACTION_PHONE_STATE_CHANGED.equals(intent.getAction())) return;
-                String state = intent.getStringExtra(TelephonyManager.EXTRA_STATE);
-                if (TelephonyManager.EXTRA_STATE_RINGING.equals(state)) {
-                    IncomingCallBus.publishRinging(
-                        context,
-                        intent.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER)
-                    );
-                } else if (TelephonyManager.EXTRA_STATE_OFFHOOK.equals(state)) {
-                    IncomingCallBus.publishOffhook();
-                } else if (TelephonyManager.EXTRA_STATE_IDLE.equals(state)) {
-                    IncomingCallBus.publishIdle(context);
-                }
-            }
-        };
-        IntentFilter filter = new IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED);
-        Context app = ctx.getApplicationContext();
-        if (Build.VERSION.SDK_INT >= 33) {
-            app.registerReceiver(phoneReceiver, filter, Context.RECEIVER_EXPORTED);
-        } else {
-            app.registerReceiver(phoneReceiver, filter);
-        }
-    }
-
-    private void unregisterPhoneReceiver() {
-        if (phoneReceiver == null) return;
-        Context ctx = getContext();
-        if (ctx != null) {
-            try {
-                ctx.getApplicationContext().unregisterReceiver(phoneReceiver);
-            } catch (IllegalArgumentException ignored) {
-                /* already unregistered */
-            }
-        }
-        phoneReceiver = null;
-    }
-
     private void bringAppToFront(String leadId) {
         Context ctx = getContext();
         if (ctx == null) return;
@@ -378,11 +326,6 @@ public class RootkCallInsightPlugin extends Plugin {
         if (ctx == null) return false;
         RoleManager roles = ctx.getSystemService(RoleManager.class);
         return roles != null && roles.isRoleHeld(RoleManager.ROLE_CALL_SCREENING);
-    }
-
-    private static String text(PluginCall call, String key) {
-        String value = call.getString(key, "");
-        return value == null ? "" : value;
     }
 
     private static String digitsOnly(String raw) {

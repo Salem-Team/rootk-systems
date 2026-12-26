@@ -27,12 +27,15 @@ async function withLostStageIds(
   filters: CrmLeadFilters,
   scope: CrmLeadScopeOpts
 ): Promise<CrmLeadScopeOpts> {
+  const hideLost = !isAdminRole(getSessionRole());
   const needsLostStages =
+    hideLost ||
     Boolean(filters.lossReason) || (Boolean(filters.excludeLost) && !filters.stageId);
   if (!needsLostStages) return scope;
   const { stages } = await ensureCatalog();
   return {
     ...scope,
+    hideLost,
     lostStageIds: new Set(
       stages.filter((stage) => stage.category === "lost").map((stage) => stage.id)
     ),

@@ -72,6 +72,16 @@ const COPY: Record<
   FollowUpReminderSlot,
   { titleKey: string; bodyKey: string; priority: "high" | "urgent" }
 > = {
+  hour: {
+    titleKey: "notifications.crmFollowUpHourTitle",
+    bodyKey: "notifications.crmFollowUpHourBody",
+    priority: "high",
+  },
+  late: {
+    titleKey: "notifications.crmFollowUpLateTitle",
+    bodyKey: "notifications.crmFollowUpLateBody",
+    priority: "urgent",
+  },
   advance: {
     titleKey: "notifications.crmFollowUpAdvanceTitle",
     bodyKey: "notifications.crmFollowUpAdvanceBody",
@@ -101,7 +111,7 @@ function slotsForLead(lead: CrmLead, now: Date): FollowUpReminderSlot[] {
 
 /**
  * Local-mode tick: notify the current user for owned call/meeting follow-ups
- * (15 minutes early, then again at the scheduled time).
+ * (an hour early, 15 minutes early, at the time, then once more if late).
  * API mode relies on the Nest CRM reminder poller instead.
  */
 export async function processLocalCrmFollowUpReminders(): Promise<void> {
@@ -116,9 +126,7 @@ export async function processLocalCrmFollowUpReminders(): Promise<void> {
   if (!userId) return;
 
   const now = new Date();
-  const leads = (await crmLeadRepository.findAll()).filter(
-    (lead) => (lead.recordType ?? "lead") === "lead"
-  );
+  const leads = await crmLeadRepository.findAll();
   const due = leads.filter(
     (lead) =>
       slotsForLead(lead, now).length > 0 &&

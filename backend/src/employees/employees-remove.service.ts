@@ -2,14 +2,14 @@ import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/commo
 import { PrismaService } from "../prisma/prisma.service";
 import { isProtectedAdminAccount } from "../common/protected-accounts";
 
-/** Employee hard-delete flow, with protected-account and self-delete guards. */
+/** Employee soft-delete flow, with protected-account and self-delete guards. */
 @Injectable()
 export class EmployeesRemoveService {
   constructor(private readonly prisma: PrismaService) {}
 
   async remove(companyId: string, actorId: string, id: string) {
     const current = await this.prisma.employee.findFirst({
-      where: { id, companyId },
+      where: { id, companyId, deletedAt: null },
     });
     if (!current) throw new NotFoundException("Employee not found");
 
@@ -17,6 +17,7 @@ export class EmployeesRemoveService {
     const linkedUsers = await this.prisma.user.findMany({
       where: {
         companyId,
+        deletedAt: null,
         OR: [
           { employeeId: id },
           ...(email
@@ -59,31 +60,40 @@ export class EmployeesRemoveService {
       throw new ForbiddenException("You cannot delete your own account");
     }
 
+    const now = new Date();
+    const removed = {
+      deletedAt: now,
+      isArchived: true,
+      updatedBy: actorId,
+      version: { increment: 1 },
+    };
     await this.prisma.$transaction(async (tx) => {
       const userIds = linkedUsers.map((u) => u.id);
 
       if (userIds.length) {
-        await tx.refreshToken.deleteMany({
-          where: { userId: { in: userIds } },
+        await tx.refreshToken.updateMany({
+          where: { userId: { in: userIds }, revokedAt: null },
+          data: { revokedAt: now },
         });
-        await tx.userPreferences.deleteMany({
-          where: { userId: { in: userIds } },
-        });
+        // Access grants must not come back if this email is hired again.
         await tx.userPermissionOverride.deleteMany({
           where: { userId: { in: userIds } },
         });
-        await tx.user.deleteMany({
+        await tx.user.updateMany({
           where: { id: { in: userIds } },
+          data: { ...removed, isActive: false },
         });
       }
 
-      await tx.employeeSalaryProfile.deleteMany({
-        where: { companyId, employeeId: id },
+      await tx.employee.update({
+        where: { id },
+        data: {
+          ...removed,
+          // Email and code are unique per company; free them for reuse.
+          email: `${current.email}#deleted-${id}`,
+          employeeCode: `${current.employeeCode}#deleted-${id}`,
+        },
       });
-
-      // Keep historical attendance/leave/work rows (string refs, no FK),
-      // but remove the employee + login account permanently.
-      await tx.employee.delete({ where: { id } });
     });
 
     return true;

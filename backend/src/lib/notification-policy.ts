@@ -51,6 +51,12 @@ const CATEGORY_TO_POLICY: Record<string, keyof CompanyNotificationSettings> = {
   organic_ad: "work",
 };
 
+export function notificationPolicyKey(
+  category: string
+): keyof CompanyNotificationSettings {
+  return CATEGORY_TO_POLICY[category] ?? "system";
+}
+
 export function normalizeCompanyNotifications(
   raw: Partial<CompanyNotificationSettings> | undefined | null
 ): CompanyNotificationSettings {
@@ -81,6 +87,5 @@ export function companyAllowsCategory(
   category: string
 ): boolean {
   if (!policy.inApp) return false;
-  const key = CATEGORY_TO_POLICY[category] ?? "system";
-  return Boolean(policy[key]);
+  return Boolean(policy[notificationPolicyKey(category)]);
 }

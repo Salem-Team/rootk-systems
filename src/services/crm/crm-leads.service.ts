@@ -4,10 +4,12 @@ import {
   fetchCrmLeadCounts,
   fetchCrmLeads,
   postCrmBulkLeads,
+  postCrmLeadRestore,
   type CrmLeadStageCounts,
 } from "@/api/crm.api";
 import { isApiMode } from "@/lib/env";
-import { NotFoundError } from "@/lib/errors";
+import { isAdminRole } from "@/constants/roles";
+import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { filterStoredLeads, leadListMode } from "@/services/crm/crm-lead-list-filter";
 import { appendLossReasonNote } from "@/lib/crm/loss-reason";
 import { ensurePaginatedLeads } from "@/lib/crm-normalize";
@@ -19,7 +21,7 @@ import {
 } from "@/schemas/crm.schema";
 import { fromError, ok } from "@/services/api-result";
 import { simulateDelay } from "@/services/fake-api";
-import { getSessionUserId } from "@/stores/session-store";
+import { getSessionRole, getSessionUserId } from "@/stores/session-store";
 import type { ApiResponse } from "@/types";
 import type { CrmLead, CrmLeadFilters, PaginatedLeads } from "@/types/crm";
 import {
@@ -73,6 +75,20 @@ export async function getCrmLeadCounts(
     return ok({ total: filtered.length, byStage });
   } catch (error) {
     return fromError(error, { total: 0, byStage: {} });
+  }
+}
+
+/** Every matching lead. The API caps a page at 100, so one large request silently truncates. */
+export async function getAllCrmLeads(
+  filters: Omit<CrmLeadFilters, "page" | "pageSize"> = {}
+): Promise<ApiResponse<CrmLead[]>> {
+  // Rows can shift between pages while people edit, so key by id.
+  const byId = new Map<string, CrmLead>();
+  for (let page = 1; ; page += 1) {
+    const res = await getCrmLeads({ ...filters, page, pageSize: 100 });
+    if (!res.success) return { ...res, data: [] };
+    for (const lead of res.data.items) byId.set(lead.id, lead);
+    if (page >= res.data.totalPages) return { ...res, data: [...byId.values()] };
   }
 }
 
@@ -170,6 +186,51 @@ export async function removeCrmLead(
     return ok({ ok: true });
   } catch (error) {
     return fromError(error, { ok: false });
+  }
+}
+
+/** Admin-only: bring a deleted or lost lead back as an active lead. */
+export async function restoreCrmLead(
+  id: string
+): Promise<ApiResponse<CrmLead | null>> {
+  if (isApiMode()) return postCrmLeadRestore(id);
+  try {
+    if (!isAdminRole(getSessionRole())) {
+      throw new ForbiddenError("Only an admin can restore leads");
+    }
+    const lead = await findReadableCrmLead(id);
+    if (!lead) throw new NotFoundError("Lead not found");
+    const { stages } = await ensureCatalog();
+    const stage = stages.find((s) => s.id === lead.stageId);
+    const target =
+      stage && stage.category !== "lost"
+        ? stage
+        : [...stages]
+            .sort((a, b) => a.sortOrder - b.sortOrder)
+            .find((s) => s.active && s.category === "open");
+    if (!target) throw new ValidationError("No open stage to restore to");
+    const restored = await crmLeadRepository.restore(id);
+    if (!restored) throw new NotFoundError("Lead not found");
+    const row = await crmLeadRepository.update(id, {
+      ...restored,
+      status: "active",
+      ...(target === stage
+        ? {}
+        : { stageId: target.id, subStageId: null, lossReasonTypeId: null }),
+    });
+    await writeHistory({
+      leadId: id,
+      action: "lead_restored",
+      actorId: getSessionUserId() || "system",
+      actorName: "",
+      note: "Lead restored",
+      previousValue: lead.deletedAt ? "deleted" : (stage?.name ?? null),
+      newValue: target.name,
+    });
+    emitCrmUpdated();
+    return ok(row);
+  } catch (error) {
+    return fromError(error, null);
   }
 }
 

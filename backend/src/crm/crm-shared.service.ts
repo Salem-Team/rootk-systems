@@ -21,6 +21,7 @@ import {
   assertCap,
   canViewOthersLeads,
   crmLeadAccessScope,
+  hideLostLeads,
   ownerIdAllowed,
   type Actor,
 } from "./crm-access";
@@ -311,6 +312,7 @@ export class CrmSharedService {
     return row;
   }
 
+  /** Owner scope only — lost leads stay in, so use it for totals, not for lead rows. */
   scopeOwnerFilter(actor: Actor, ownerIds?: string[] | null): Prisma.CrmLeadWhereInput {
     if (ownerIds !== undefined) {
       if (ownerIds === null) return {};
@@ -321,6 +323,14 @@ export class CrmSharedService {
     const employeeId = actor.employeeId?.trim();
     if (!employeeId) return { id: { in: [] } };
     return { ownerEmployeeId: employeeId };
+  }
+
+  /** Leads whose rows the actor may see: owner scope, minus lost leads for non-admins. */
+  visibleLeadFilter(
+    actor: Actor,
+    ownerIds: string[] | null
+  ): Prisma.CrmLeadWhereInput {
+    return { ...this.scopeOwnerFilter(actor, ownerIds), ...hideLostLeads(actor) };
   }
 
   async resolveOwnerIds(
@@ -339,7 +349,7 @@ export class CrmSharedService {
     companyId: string,
     actor: Actor
   ): Promise<Prisma.CrmLeadWhereInput> {
-    return this.scopeOwnerFilter(actor, await this.resolveOwnerIds(companyId, actor));
+    return this.visibleLeadFilter(actor, await this.resolveOwnerIds(companyId, actor));
   }
 
   extraOwnerFilter(
@@ -437,10 +447,8 @@ export class CrmSharedService {
       patch.lossReasonTypeId = reason;
       patch.convertedAt = null;
     } else if (patch.convertedAt === undefined) {
-      // leaving won → clear conversion if moving to open
-      if (stage.category === CrmStageCategory.open) {
-        patch.convertedAt = null;
-      }
+      // leaving won → clear conversion
+      patch.convertedAt = null;
     }
     return stage;
   }

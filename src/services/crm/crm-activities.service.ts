@@ -266,7 +266,11 @@ export async function addCrmLeadFeedback(
     const nextStage = stages.find((s) => s.id === nextStageId);
     const selectedType = types.find((x) => x.id === feedbackTypeId);
     let lossReasonTypeId = lead.lossReasonTypeId;
-    if (selectedType?.isLossReason) {
+    if (
+      selectedType?.isLossReason &&
+      parsed.feedbackTypeId &&
+      nextStage?.category === "lost"
+    ) {
       lossReasonTypeId = feedbackTypeId;
     }
     if (nextStage?.category === "lost") {

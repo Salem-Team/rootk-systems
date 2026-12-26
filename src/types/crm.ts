@@ -106,6 +106,7 @@ export type CrmHistoryAction =
   | "feedback_added"
   | "feedback_updated"
   | "lead_deleted"
+  | "lead_restored"
   | "stage_created"
   | "stage_updated"
   | "stage_deleted"
@@ -565,6 +566,23 @@ export interface CrmDuplicateLeadSummary {
 export interface CrmPhoneMatchResult {
   lead: CrmLead | null;
   ownedByOther: boolean;
+}
+
+/** A client rang this phone. Stored natively until the server has it. */
+export interface CrmLeadRing {
+  id: string;
+  leadId: string;
+  phone: string;
+  /** Epoch milliseconds. */
+  at: number;
+  status: "answered" | "missed" | "unknown";
+}
+
+/** What a seller needs while this client is ringing. */
+export interface CrmCallerCard {
+  lead: CrmLead;
+  businessType: string;
+  lastFeedback: { text: string; at: string } | null;
 }
 
 export interface CrmPhoneDuplicateGroup {

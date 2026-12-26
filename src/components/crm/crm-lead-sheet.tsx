@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, MessageSquarePlus, Pencil } from "lucide-react";
+import { Loader2, MessageSquarePlus, Pencil, RotateCcw } from "lucide-react";
 import { CrmFeedbackForm } from "@/components/crm/crm-feedback-form";
 import { CrmLeadSheetTabs } from "@/components/crm/crm-lead-sheet-tabs";
 import { CrmLeadContactList } from "@/components/crm/crm-lead-contact-list";
@@ -66,9 +66,11 @@ export function CrmLeadSheet({
     employees,
     feedbackTypes,
     onChanged,
+    onHidden: () => onOpenChange(false),
   });
   const { t, lead } = sheet;
   const deleted = Boolean(lead?.deletedAt);
+  const lost = sheet.stage?.category === "lost";
 
   return (
     <>
@@ -88,9 +90,9 @@ export function CrmLeadSheet({
                     <SheetTitle className="truncate text-[1.15rem] leading-snug sm:text-lg">
                       {lead?.name ?? "…"}
                     </SheetTitle>
-                    {deleted ? (
+                    {deleted || lost ? (
                       <p className="mt-1 text-[12px] font-medium text-rose-600 dark:text-rose-400">
-                        {t("crm.leadSheet.deletedNote")}
+                        {t(deleted ? "crm.leadSheet.deletedNote" : "crm.leadSheet.lostNote")}
                       </p>
                     ) : null}
                     <SheetDescription asChild>
@@ -121,6 +123,19 @@ export function CrmLeadSheet({
                   {sheet.ownerName}
                 </p>
               </SheetHeader>
+
+              {lead && sheet.isAdmin && (deleted || lost) ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="mt-3 h-11 w-full touch-manipulation rounded-xl sm:h-9 sm:w-auto sm:rounded-lg"
+                  disabled={sheet.saving}
+                  onClick={() => void sheet.restore()}
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  {t("crm.actions.restore")}
+                </Button>
+              ) : null}
 
               {lead && !deleted ? (
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-1.5">
@@ -215,10 +230,7 @@ export function CrmLeadSheet({
         lead={lead}
         stages={stages}
         feedbackTypes={feedbackTypes}
-        onSaved={() => {
-          void sheet.reload();
-          onChanged?.();
-        }}
+        onSaved={sheet.refreshAfterChange}
       />
 
       <CrmLossReasonDialog

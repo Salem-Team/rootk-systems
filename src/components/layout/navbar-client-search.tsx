@@ -163,7 +163,7 @@ export function NavbarClientSearch() {
       {mobileOpen ? (
         <div
           ref={search.rootRef}
-          className="fixed inset-0 z-50 flex flex-col bg-background/95 backdrop-blur-sm md:hidden"
+          className="fixed inset-0 z-50 flex flex-col bg-background/95 pt-[env(safe-area-inset-top,0px)] backdrop-blur-sm md:hidden"
           role="dialog"
           aria-modal="true"
           aria-label={t("common.searchClients")}

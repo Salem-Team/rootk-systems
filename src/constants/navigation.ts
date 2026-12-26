@@ -23,6 +23,7 @@ import {
   ContactRound,
   KeyRound,
   Inbox,
+  Landmark,
   type LucideIcon,
 } from "lucide-react";
 
@@ -34,6 +35,7 @@ export type NavKey =
   | "leave"
   | "reports"
   | "payroll"
+  | "accounts"
   | "settings"
   | "permissions"
   | "home"
@@ -168,6 +170,13 @@ export const APP_NAV: AppNavItem[] = [
       "payroll.viewAllPayslips",
       "payroll.viewDashboard",
     ],
+  },
+  {
+    key: "accounts",
+    href: "/accounts",
+    icon: Landmark,
+    roles: [AppRole.admin, AppRole.employee],
+    onlySystemAdmin: true,
   },
   {
     key: "permissions",

@@ -359,6 +359,7 @@ export async function updateCrmLead(
         ? parsed.subStageId
         : existing.subStageId;
 
+    let movedToLost = false;
     if (parsed.stageId && parsed.stageId !== existing.stageId) {
       const nextStage = stages.find((s) => s.id === parsed.stageId);
       const prevStage = stages.find((s) => s.id === existing.stageId);
@@ -371,6 +372,7 @@ export async function updateCrmLead(
           throw new ValidationError("Please select a loss reason");
         }
         convertedAt = null;
+        movedToLost = true;
       }
       if (
         nextSubStageId &&
@@ -452,6 +454,9 @@ export async function updateCrmLead(
       tags: parsed.tags ?? existing.tags,
       convertedAt,
       lossReasonTypeId,
+      ...(movedToLost && !parsed.nextFollowUpAt
+        ? { nextAction: "none" as const, nextFollowUpAt: null }
+        : {}),
       lastActivityAt: new Date().toISOString(),
     });
     if (

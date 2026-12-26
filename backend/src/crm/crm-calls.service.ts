@@ -17,11 +17,16 @@ import {
   asOptionalDate,
   NEXT_ACTIONS,
 } from "./crm-input";
-import { clearFollowUpReminderMeta } from "./crm-follow-up-meta";
+import { callFollowUpPatch } from "./crm-follow-up-meta";
 import { CrmSharedService } from "./crm-shared.service";
 
 const CALL_DIRECTIONS = new Set<string>(Object.values(CrmCallDirection));
 const CALL_STATUSES = new Set<string>(Object.values(CrmCallStatus));
+const RING_STATUSES = new Set<string>([
+  CrmCallStatus.answered,
+  CrmCallStatus.missed,
+  CrmCallStatus.unknown,
+]);
 const CALL_SOURCES = new Set<string>(Object.values(CrmCallSource));
 
 function isUniqueViolation(error: unknown): boolean {
@@ -233,14 +238,10 @@ export class CrmCallsService {
 
         const leadPatch: Prisma.CrmLeadUpdateInput = {
           lastActivityAt: new Date(),
-          nextAction,
+          ...callFollowUpPatch(lead.metadata, nextAction, nextFollowUpAt),
           updatedBy: actor.userId,
           version: { increment: 1 },
         };
-        if (nextFollowUpAt !== undefined) {
-          leadPatch.nextFollowUpAt = nextFollowUpAt;
-          leadPatch.metadata = clearFollowUpReminderMeta(lead.metadata);
-        }
 
         await tx.crmLead.update({ where: { id: leadId }, data: leadPatch });
         await tx.crmCall.update({
@@ -281,6 +282,88 @@ export class CrmCallsService {
       }
       throw error;
     }
+  }
+
+  /**
+   * A client rang a salesperson. Timeline entry only: no feedback row, and
+   * actorEmployeeId stays empty, so the ring never counts as the seller's work.
+   * createdBy still shows who received it.
+   */
+  async recordRing(
+    companyId: string,
+    actor: Actor,
+    leadId: string,
+    body: Record<string, unknown>
+  ) {
+    const lead = await this.shared.requireLead(companyId, actor, leadId);
+    const externalCallId = String(body.externalCallId ?? "").trim().slice(0, 100);
+    if (!externalCallId) throw new BadRequestException("externalCallId is required");
+    const status = asEnum<CrmCallStatus>(
+      body.status,
+      RING_STATUSES,
+      "status",
+      CrmCallStatus.unknown
+    );
+    const now = new Date();
+    const sent = asOptionalDate(body.startedAt) ?? now;
+    const startedAt = sent > now ? now : sent;
+    const phone = String(body.phoneNumber ?? "").trim().slice(0, 40) || lead.phone;
+    const seller = await this.shared.actorName(actor);
+    const audit = { createdBy: actor.userId, updatedBy: actor.userId };
+
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const call = await tx.crmCall.create({
+          data: {
+            companyId,
+            leadId,
+            employeeId: actor.employeeId ?? null,
+            phone,
+            phoneNormalized: canonicalPhoneOrNull(phone),
+            direction: CrmCallDirection.incoming,
+            status,
+            startedAt,
+            source: CrmCallSource.android,
+            externalCallId,
+            ...audit,
+          },
+        });
+        const activity = await tx.crmLeadActivity.create({
+          data: {
+            companyId,
+            leadId,
+            type: CrmActivityType.call,
+            title: `العميل رن على ${seller}`,
+            description:
+              status === CrmCallStatus.answered
+                ? "تم الرد"
+                : status === CrmCallStatus.missed
+                  ? "لم يتم الرد"
+                  : "",
+            occurredAt: startedAt,
+            metadata: { callId: call.id, direction: CrmCallDirection.incoming, status },
+            ...audit,
+          },
+        });
+        await tx.crmCall.update({
+          where: { id: call.id },
+          data: { activityId: activity.id },
+        });
+        if (
+          status === CrmCallStatus.answered &&
+          (!lead.lastActivityAt || lead.lastActivityAt < startedAt)
+        ) {
+          await tx.crmLead.update({
+            where: { id: leadId },
+            data: { lastActivityAt: startedAt },
+          });
+        }
+      });
+    } catch (error) {
+      // The phone resends until it hears back; the first copy already counted.
+      if (!isUniqueViolation(error)) throw error;
+    }
+    return { ok: true };
   }
 
   /** Same client event on this lead is idempotent. Never return another lead’s call. */

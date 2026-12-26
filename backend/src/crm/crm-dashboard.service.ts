@@ -7,6 +7,7 @@ import {
   startOfDay,
   subDays,
 } from "date-fns";
+import { isAdminRole } from "../common/roles";
 import { PrismaService } from "../prisma/prisma.service";
 import { assertCap, type Actor } from "./crm-access";
 import {
@@ -272,6 +273,21 @@ export class CrmDashboardService {
       to,
       hourFilter
     );
+
+    // Totals still count lost leads; the named client rows are admin-only.
+    if (!isAdminRole(actor.role)) {
+      const lostIds = new Set(
+        allActiveLeads
+          .filter((l) => stageById.get(l.stageId)?.category === "lost")
+          .map((l) => l.id)
+      );
+      interactionBreakdown.byClient = interactionBreakdown.byClient.filter(
+        (row) => !lostIds.has(row.leadId)
+      );
+      interactionBreakdown.calls = interactionBreakdown.calls.filter(
+        (row) => !lostIds.has(row.leadId)
+      );
+    }
 
     const attentionCounts = computeAttentionCounts(
       allActiveLeads,

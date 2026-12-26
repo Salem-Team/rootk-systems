@@ -122,7 +122,18 @@ export class OrgDepartmentsService {
       );
     }
 
-    await this.prisma.department.delete({ where: { id } });
+    await this.prisma.department.update({
+      where: { id },
+      data: {
+        // Names are unique per company; free this one for reuse.
+        name: `${current.name}#deleted-${id}`,
+        deletedAt: new Date(),
+        isArchived: true,
+        active: false,
+        updatedBy: actorId,
+        version: { increment: 1 },
+      },
+    });
     return true;
   }
 }

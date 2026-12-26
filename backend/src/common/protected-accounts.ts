@@ -1,4 +1,4 @@
-/** Canonical system admin — never hard-delete. */
+/** Canonical system admin — never delete. */
 export const SYSTEM_ADMIN_EMPLOYEE_ID = "emp_admin_001";
 export const SYSTEM_ADMIN_USER_ID = "usr_admin_001";
 export const SYSTEM_ADMIN_EMAIL = "salem@owner.rootk-eg.com";

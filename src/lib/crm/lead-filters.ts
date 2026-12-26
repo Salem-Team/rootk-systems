@@ -21,6 +21,8 @@ export type CrmLeadScopeOpts = {
   includeDeletedMatches?: boolean;
   /** Stage ids whose category is lost. Used when `excludeLost` is set. */
   lostStageIds?: ReadonlySet<string>;
+  /** Lost leads are admin-only; set for everyone else. Needs `lostStageIds`. */
+  hideLost?: boolean;
 };
 
 function matchesLeadDeletionFilter(
@@ -103,6 +105,7 @@ export function filterLeads(
 
   return leads.filter((lead) => {
     if (!isInCrmScope(lead.ownerEmployeeId, opts)) return false;
+    if (opts?.hideLost && opts.lostStageIds?.has(lead.stageId)) return false;
     if (ownerFilter === "__unassigned__") {
       if (lead.ownerEmployeeId) return false;
     } else if (ownerFilter && lead.ownerEmployeeId !== ownerFilter) {

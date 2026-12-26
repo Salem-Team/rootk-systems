@@ -1,23 +1,12 @@
-import { isNativeApp } from "@/lib/native/platform";
+import { pushIsActive } from "@/lib/native/push-notifications";
+import { loadLocalNotifications, type LocalNotificationsPlugin } from "@/lib/native/local-notifications";
 
-const CHANNEL_ID = "client_requests";
+/** Android locks a channel's sound at creation, so a sound fix needs a new id. */
+const CHANNEL_ID = "client_requests_v2";
 const ID_BASE = 720_000;
 
-type LocalNotificationsPlugin = typeof import("@capacitor/local-notifications").LocalNotifications;
-
-let pluginPromise: Promise<LocalNotificationsPlugin | null> | null = null;
 let permissionAsked = false;
 let actionListenerBound = false;
-
-async function getPlugin(): Promise<LocalNotificationsPlugin | null> {
-  if (!isNativeApp()) return null;
-  if (!pluginPromise) {
-    pluginPromise = import("@capacitor/local-notifications")
-      .then((mod) => mod.LocalNotifications)
-      .catch(() => null);
-  }
-  return pluginPromise;
-}
 
 function stableId(key: string): number {
   let hash = 0;
@@ -41,7 +30,7 @@ async function ensurePermission(
 export async function bindLocalNotificationOpen(
   onOpen: (detail: { href?: string; notificationId?: string }) => void
 ): Promise<() => void> {
-  const plugin = await getPlugin();
+  const plugin = (await loadLocalNotifications())?.LocalNotifications;
   if (!plugin || actionListenerBound) return () => undefined;
   actionListenerBound = true;
   const handle = await plugin.addListener(
@@ -68,7 +57,8 @@ export async function presentLocalNotification(input: {
   body: string;
   href?: string;
 }): Promise<void> {
-  const plugin = await getPlugin();
+  if (pushIsActive()) return;
+  const plugin = (await loadLocalNotifications())?.LocalNotifications;
   if (!plugin) return;
   if (!(await ensurePermission(plugin))) return;
   try {
@@ -78,7 +68,6 @@ export async function presentLocalNotification(input: {
       description: "Price, proposal, and contract requests",
       importance: 5,
       visibility: 1,
-      sound: "default",
       vibration: true,
     });
   } catch {

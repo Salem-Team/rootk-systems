@@ -1,5 +1,6 @@
 import { registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 import { isNativeApp, nativePlatform } from "@/lib/native/platform";
+import type { CrmLeadRing } from "@/types/crm";
 
 export type OutboundCallInsight = {
   found: boolean;
@@ -26,6 +27,10 @@ export type IncomingLeadCardInput = {
   request: string;
   budgetLabel: string;
   budget: string;
+  industryLabel: string;
+  industry: string;
+  feedbackLabel: string;
+  feedback: string;
   openLabel: string;
   dismissLabel: string;
   rtl: boolean;
@@ -36,6 +41,8 @@ type PermissionState = "prompt" | "prompt-with-rationale" | "granted" | "denied"
 type CallInsightPermissions = {
   callLog: PermissionState;
   phoneState?: PermissionState;
+  /** Missing on installs older than 1.0.107. */
+  contacts?: PermissionState;
 };
 
 type CallInsightPlugin = {
@@ -55,6 +62,8 @@ type CallInsightPlugin = {
   hideIncomingLeadCard(): Promise<void>;
   syncIncomingLeads(options: { index: string }): Promise<void>;
   replayRecentIncoming(): Promise<void>;
+  getIncomingRings(): Promise<{ rings: CrmLeadRing[] }>;
+  removeIncomingRings(options: { ids: string[] }): Promise<void>;
   addListener(
     eventName: "incomingCall",
     listenerFunc: (event: IncomingCallEvent) => void
@@ -102,6 +111,10 @@ export const rootkCallInsight = registerPlugin<CallInsightPlugin>("RootkCallInsi
     async hideIncomingLeadCard() {},
     async syncIncomingLeads() {},
     async replayRecentIncoming() {},
+    async getIncomingRings() {
+      return { rings: [] };
+    },
+    async removeIncomingRings() {},
     async addListener() {
       return { remove: async () => undefined };
     },

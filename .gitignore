@@ -44,6 +44,7 @@ yarn-error.log*
 android/keystore.properties
 android/*.jks
 android/*.keystore
+android/app/google-services.json
 *.mobileprovision
 *.p12
 *.cer

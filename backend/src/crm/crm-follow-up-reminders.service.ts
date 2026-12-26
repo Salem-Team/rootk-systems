@@ -4,12 +4,12 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from "@nestjs/common";
-import { CrmLeadStatus, CrmNextAction, NotificationAudience } from "@prisma/client";
+import { CrmLeadStatus, CrmNextAction, CrmStageCategory, NotificationAudience } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import {
-  FOLLOW_UP_ADVANCE_MS,
-  FOLLOW_UP_DUE_GRACE_MS,
+  FOLLOW_UP_HOUR_MS,
+  FOLLOW_UP_LATE_UNTIL_MS,
   FOLLOW_UP_REMINDER_ACTIONS,
   dueReminderSlots,
   hasFollowUpReminderSlot,
@@ -23,6 +23,16 @@ const COPY: Record<
   FollowUpReminderSlot,
   { titleKey: string; bodyKey: string; priority: "high" | "urgent" }
 > = {
+  hour: {
+    titleKey: "notifications.crmFollowUpHourTitle",
+    bodyKey: "notifications.crmFollowUpHourBody",
+    priority: "high",
+  },
+  late: {
+    titleKey: "notifications.crmFollowUpLateTitle",
+    bodyKey: "notifications.crmFollowUpLateBody",
+    priority: "urgent",
+  },
   advance: {
     titleKey: "notifications.crmFollowUpAdvanceTitle",
     bodyKey: "notifications.crmFollowUpAdvanceBody",
@@ -36,8 +46,8 @@ const COPY: Record<
 };
 
 /**
- * One-shot reminders for call and meeting follow-ups:
- * 15 minutes before, then again at the scheduled time.
+ * One-shot reminders for every scheduled follow-up, call or meeting:
+ * an hour before, 15 minutes before, at the time, then once more if it is late.
  */
 @Injectable()
 export class CrmFollowUpRemindersService
@@ -69,15 +79,15 @@ export class CrmFollowUpRemindersService
     this.running = true;
     try {
       const now = new Date();
-      const windowStart = new Date(now.getTime() - FOLLOW_UP_DUE_GRACE_MS);
-      const windowEnd = new Date(now.getTime() + FOLLOW_UP_ADVANCE_MS);
+      const windowStart = new Date(now.getTime() - FOLLOW_UP_LATE_UNTIL_MS);
+      const windowEnd = new Date(now.getTime() + FOLLOW_UP_HOUR_MS);
 
       const leads = await this.prisma.crmLead.findMany({
         where: {
           deletedAt: null,
-          recordType: "lead",
           status: CrmLeadStatus.active,
           nextAction: { in: [...FOLLOW_UP_REMINDER_ACTIONS] as CrmNextAction[] },
+          stage: { is: { category: { not: CrmStageCategory.lost } } },
           nextFollowUpAt: { gte: windowStart, lte: windowEnd },
         },
         select: {

@@ -1,11 +1,17 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { CrmLeadStatus } from "@prisma/client";
+import { CrmLeadStatus, CrmStageCategory } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { writeActivity } from "../common/activity-writer";
+import { isAdminRole } from "../common/roles";
+import {
+  canonicalContactKeys,
+  extraContactsFromMetadata,
+} from "../lib/lead-contacts";
 import { assertCap, type Actor } from "./crm-access";
 import {
   clampPage,
@@ -13,6 +19,7 @@ import {
   DEFAULT_LEADS_PAGE_SIZE,
 } from "./crm-defaults";
 import { buildLeadWhere } from "./crm-leads-query";
+import { assertContactsAvailable } from "./crm-phone";
 import { CrmLeadUpdateService } from "./crm-lead-update.service";
 import { mapLead } from "./crm-mappers";
 import { CrmSharedService } from "./crm-shared.service";
@@ -159,6 +166,87 @@ export class CrmLeadsService {
     });
 
     return { ok: true };
+  }
+
+  /**
+   * Admin-only: bring a deleted or lost lead back as an active lead.
+   * A lost lead (or one whose stage is gone) returns to the first open stage.
+   */
+  async restoreLead(companyId: string, actor: Actor, id: string) {
+    if (!isAdminRole(actor.role)) {
+      throw new ForbiddenException("Only an admin can restore leads");
+    }
+    const lead = await this.shared.requireLead(companyId, actor, id, {
+      includeDeleted: true,
+    });
+    const stage = await this.prisma.crmStage.findFirst({
+      where: { id: lead.stageId, companyId, deletedAt: null },
+    });
+    const keepStage = stage && stage.category !== CrmStageCategory.lost;
+    if (!lead.deletedAt && keepStage) {
+      throw new BadRequestException("Lead is not deleted or lost");
+    }
+
+    if (lead.deletedAt) {
+      // The number may have been added again as a new lead since the delete.
+      await assertContactsAvailable(
+        this.prisma,
+        companyId,
+        canonicalContactKeys([lead, ...extraContactsFromMetadata(lead.metadata)]),
+        {
+          excludeLeadId: id,
+          visibleOwnerIds: null,
+          recordType: lead.recordType === "cold_call" ? "cold_call" : "lead",
+        }
+      );
+    }
+
+    const target = keepStage
+      ? stage
+      : await this.prisma.crmStage.findFirst({
+          where: {
+            companyId,
+            deletedAt: null,
+            active: true,
+            category: CrmStageCategory.open,
+          },
+          orderBy: { sortOrder: "asc" },
+        });
+    if (!target) throw new BadRequestException("No open stage to restore to");
+
+    const row = await this.prisma.crmLead.update({
+      where: { id },
+      data: {
+        deletedAt: null,
+        isArchived: false,
+        status: CrmLeadStatus.active,
+        ...(keepStage
+          ? {}
+          : { stageId: target.id, subStageId: null, lossReasonTypeId: null }),
+        updatedBy: actor.userId,
+        version: { increment: 1 },
+      },
+    });
+
+    await this.shared.writeHistory(companyId, {
+      leadId: id,
+      action: "lead_restored",
+      actorId: actor.userId,
+      actorName: await this.shared.actorName(actor),
+      note: `Restored lead ${lead.name}`,
+      previousValue: lead.deletedAt ? "deleted" : (stage?.name ?? null),
+      newValue: target.name,
+    });
+    await writeActivity(this.prisma, {
+      companyId,
+      type: "crm_lead_restored",
+      title: "CRM lead restored",
+      description: lead.name,
+      employeeId: lead.ownerEmployeeId ?? undefined,
+      actorId: actor.userId,
+    });
+
+    return mapLead(row);
   }
 
   async bulkLeads(

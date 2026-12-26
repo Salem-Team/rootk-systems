@@ -97,11 +97,16 @@ export async function assertLeadAccess(lead: CrmLead): Promise<void> {
   throw new ForbiddenError("You can only access leads in your team scope");
 }
 
-/** Live lead, or a soft-deleted lead when the actor is an admin. */
+/** Live lead. Deleted and lost leads are readable by an admin only. */
 export async function findReadableCrmLead(id: string): Promise<CrmLead | null> {
   const live = await crmLeadRepository.findById(id);
+  if (!isAdminRole(getSessionRole())) {
+    if (!live) return null;
+    const { stages } = await ensureCatalog();
+    const stage = stages.find((s) => s.id === live.stageId);
+    return stage?.category === "lost" ? null : live;
+  }
   if (live) return live;
-  if (!isAdminRole(getSessionRole())) return null;
   const row = await crmLeadRepository.findIncludingDeleted(id);
   return row?.deletedAt ? row : null;
 }

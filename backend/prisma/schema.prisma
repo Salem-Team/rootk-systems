@@ -308,6 +308,11 @@ model Company {
   crmClientRequests         CrmClientRequest[]
   crmClientRequestReplies   CrmClientRequestReply[]
   dailyPlan                 DailyPlan?
+  financeContracts          FinanceContract[]
+  financeInstallments       FinanceInstallment[]
+  financeObligations        FinanceObligation[]
+  financeBills              FinanceBill[]
+  financeCashCounts         FinanceCashCount[]
 }
 
 model User {
@@ -335,9 +340,23 @@ model User {
   company     Company          @relation(fields: [companyId], references: [id])
   preferences UserPreferences?
   permissionOverrides UserPermissionOverride[]
+  pushDevices PushDevice[]
 
   @@unique([companyId, email])
   @@index([companyId, role])
+}
+
+/// One installed phone app. The token moves to whoever signs in on that phone.
+model PushDevice {
+  token     String   @id
+  userId    String
+  platform  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model UserPermissionOverride {
@@ -1500,6 +1519,7 @@ model CrmLead {
   history         CrmLeadHistoryEvent[]
   calls           CrmCall[]
   clientRequests  CrmClientRequest[]
+  financeContracts FinanceContract[]
 
   @@unique([companyId, websiteSubmissionId])
   @@index([companyId, ownerEmployeeId])
@@ -1691,4 +1711,112 @@ model CrmClientRequestReply {
 
   @@index([companyId, requestId])
   @@index([companyId, createdAt])
+}
+
+// ─── Company accounts (system admin only) ────────────────────────────────────
+
+/// What a client agreed to pay, split into installments.
+model FinanceContract {
+  id          String    @id @default(cuid())
+  companyId   String
+  /// The CRM client this deal belongs to; null for a client typed by hand.
+  leadId      String?
+  clientName  String
+  description String    @default("")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  createdBy   String?
+  updatedBy   String?
+  deletedAt   DateTime?
+
+  company      Company              @relation(fields: [companyId], references: [id])
+  lead         CrmLead?             @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  installments FinanceInstallment[]
+
+  @@index([companyId])
+  @@index([leadId])
+}
+
+model FinanceInstallment {
+  id          String    @id @default(cuid())
+  companyId   String
+  contractId  String
+  dueDate     DateTime  @db.Date
+  amount      Decimal   @db.Decimal(14, 2)
+  paidAt      DateTime?
+  /// When it hit the cash balance; null if unpaid or already inside a cash count.
+  cashAt      DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  createdBy   String?
+  updatedBy   String?
+  deletedAt   DateTime?
+
+  company  Company         @relation(fields: [companyId], references: [id])
+  contract FinanceContract @relation(fields: [contractId], references: [id])
+
+  @@index([companyId, dueDate])
+  @@index([contractId])
+}
+
+/// Fixed monthly commitment (rent, subscription, loan…). Months are `YYYY-MM`.
+model FinanceObligation {
+  id          String    @id @default(cuid())
+  companyId   String
+  name        String
+  category    String    @default("other")
+  amount      Decimal   @db.Decimal(14, 2)
+  startMonth  String
+  endMonth    String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  createdBy   String?
+  updatedBy   String?
+  deletedAt   DateTime?
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@index([companyId])
+}
+
+/// Any actual expense: a usage bill, or one month's payment of an obligation.
+model FinanceBill {
+  id           String    @id @default(cuid())
+  companyId    String
+  name         String
+  category     String    @default("other")
+  amount       Decimal   @db.Decimal(14, 2)
+  billDate     DateTime  @db.Date
+  paidAt       DateTime?
+  /// When it hit the cash balance; null if unpaid or already inside a cash count.
+  cashAt       DateTime?
+  /// FinanceObligation id, or `payroll`.
+  obligationId String?
+  /// company:obligation:month — blocks paying one month twice; null once deleted.
+  periodKey    String?   @unique
+  fileName     String?
+  fileKey      String?
+  fileMime     String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  createdBy   String?
+  updatedBy   String?
+  deletedAt   DateTime?
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@index([companyId, billDate])
+}
+
+/// Cash the admin physically counted. Current cash = last count ± payments recorded after it.
+model FinanceCashCount {
+  id        String   @id @default(cuid())
+  companyId String
+  amount    Decimal  @db.Decimal(14, 2)
+  countedAt DateTime @default(now())
+  createdBy String?
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@index([companyId, countedAt])
 }

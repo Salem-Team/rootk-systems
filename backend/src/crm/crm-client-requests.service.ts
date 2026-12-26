@@ -19,7 +19,7 @@ import {
 } from "../common/protected-accounts";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
-import { assertCap, type Actor } from "./crm-access";
+import { assertCap, hideLostLeads, type Actor } from "./crm-access";
 import { CrmSharedService } from "./crm-shared.service";
 import {
   formatDocumentReference,
@@ -192,9 +192,10 @@ export class CrmClientRequestsService {
         deletedAt: null,
         ...(leadId ? { leadId } : {}),
         ...(status ? { status } : {}),
-        ...(ownerIds
-          ? { lead: { ownerEmployeeId: { in: ownerIds } } }
-          : {}),
+        lead: {
+          ...(ownerIds ? { ownerEmployeeId: { in: ownerIds } } : {}),
+          ...hideLostLeads(actor),
+        },
       },
       include: requestInclude,
       orderBy: { updatedAt: "desc" },
@@ -209,9 +210,10 @@ export class CrmClientRequestsService {
         deletedAt: null,
         ...(leadId ? { leadId } : {}),
         ...(status ? { status } : {}),
-        ...(ownerIds
-          ? { lead: { ownerEmployeeId: { in: ownerIds } } }
-          : {}),
+        lead: {
+          ...(ownerIds ? { ownerEmployeeId: { in: ownerIds } } : {}),
+          ...hideLostLeads(actor),
+        },
       },
       include: requestInclude,
       orderBy: { updatedAt: "desc" },

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-15T08:46:40.413Z",
+  "generatedAt": "2026-12-26T00:36:12.782Z",
   "mode": "local",
   "failed": 0,
   "passed": 10,
@@ -34,22 +34,22 @@
       "actor": "admin",
       "title": "Create category + type (Operations / Site Visits)",
       "ok": true,
-      "detail": "category=tcat_50a14380fd294cef type=ttype_b80d021af0f8492b"
+      "detail": "category=tcat_a3c80bc43f274143 type=ttype_e7ea2cf4b85442a5"
     },
     {
       "id": "assign-target",
       "actor": "admin",
       "title": "Assign target + auto-create 5 tasks",
       "ok": true,
-      "detail": "target=pt_532793fb668d4842, linkedTasks=5, progress=0%",
+      "detail": "target=pt_a0575758b4fb444f, linkedTasks=5, progress=0%",
       "data": {
-        "targetId": "pt_532793fb668d4842",
+        "targetId": "pt_a0575758b4fb444f",
         "linkedTaskIds": [
-          "task_a00b3a372c774518",
-          "task_be692ea12e0243f3",
-          "task_31cc0d973176438f",
-          "task_bb5076f946374419",
-          "task_888e938537bb46b0"
+          "task_52d40d167ab640d0",
+          "task_dd9cbf806fb04518",
+          "task_b440d232d2c04e65",
+          "task_44576ea63058485d",
+          "task_696b4ccffe7641f4"
         ],
         "title": "Agent Demo — 5 Site Visits"
       }
@@ -61,17 +61,17 @@
       "ok": true,
       "detail": "completedQuantity=2, percentage=40%",
       "data": {
-        "id": "pt_532793fb668d4842",
+        "id": "pt_a0575758b4fb444f",
         "title": "Agent Demo — 5 Site Visits",
         "description": "Live agent scenario: auto-generate 5 visit tasks; progress must come from task completion only.",
-        "categoryId": "tcat_50a14380fd294cef",
-        "typeId": "ttype_b80d021af0f8492b",
+        "categoryId": "tcat_a3c80bc43f274143",
+        "typeId": "ttype_e7ea2cf4b85442a5",
         "templateId": null,
         "quantity": 5,
         "unit": "visits",
         "completedQuantity": 2,
-        "startDate": "2026-10-15",
-        "endDate": "2026-10-22",
+        "startDate": "2026-12-26",
+        "endDate": "2027-01-02",
         "priority": "high",
         "weight": 1,
         "assigneeScope": "employee",
@@ -87,31 +87,31 @@
         "riskLevel": "low",
         "notes": "Created by Target User Agent",
         "expectedCompletion": null,
-        "performanceScore": 75.5,
-        "assignedAt": "2026-10-15T08:46:27.638Z",
+        "performanceScore": 76.7,
+        "assignedAt": "2026-12-26T00:36:00.416Z",
         "completedAt": null,
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:27.638Z",
-        "updatedAt": "2026-10-15T08:46:32.536Z",
+        "createdAt": "2026-12-26T00:36:00.416Z",
+        "updatedAt": "2026-12-26T00:36:05.148Z",
         "createdBy": "emp-001",
         "updatedBy": "emp-003",
         "deletedAt": null,
         "isArchived": false,
-        "version": 2,
+        "version": 3,
         "metadata": {},
         "metrics": {
           "completed": 2,
           "remaining": 3,
           "percentage": 40,
-          "expectedProgress": 6.1,
+          "expectedProgress": 1.4,
           "actualProgress": 40,
-          "variance": 33.9,
-          "performanceScore": 75.5,
-          "remainingDays": 7.5,
+          "variance": 38.6,
+          "performanceScore": 76.7,
+          "remainingDays": 7.9,
           "totalDays": 8,
-          "elapsedDays": 0.5,
+          "elapsedDays": 0.1,
           "requiredDailyRate": 0.4,
-          "completionForecast": "2026-10-16T02:26:23.237Z",
+          "completionForecast": "2026-12-26T04:30:13.927Z",
           "trend": "ahead",
           "riskLevel": "low",
           "health": "excellent",
@@ -131,21 +131,21 @@
       "actor": "admin",
       "title": "Send performance warning",
       "ok": true,
-      "detail": "warning=tw_7d502cf5fb2243cc"
+      "detail": "warning=tw_fe8f3f882e5349a0"
     },
     {
       "id": "ack-warning",
       "actor": "employee",
       "title": "Employee acknowledges warning",
       "ok": true,
-      "detail": "acknowledgedAt=2026-10-15T08:46:34.712Z"
+      "detail": "acknowledgedAt=2026-12-26T00:36:07.071Z"
     },
     {
       "id": "dashboard",
       "actor": "admin",
       "title": "Dashboard + delayed center load with agent target visible",
       "ok": true,
-      "detail": "total=7, completed=1, delayedTargets=5, avgScore=27.7",
+      "detail": "total=7, completed=1, delayedTargets=5, avgScore=27.9",
       "data": {
         "kpis": {
           "total": 7,
@@ -154,7 +154,7 @@
           "delayed": 1,
           "critical": 5,
           "completionRate": 14.3,
-          "averagePerformance": 27.7,
+          "averagePerformance": 27.9,
           "employeesAtRisk": 4,
           "upcomingDeadlines": 5,
           "byCategory": [
@@ -177,7 +177,7 @@
               "count": 3
             },
             {
-              "id": "tcat_50a14380fd294cef",
+              "id": "tcat_a3c80bc43f274143",
               "name": "Agent Demo — Operations",
               "color": "#0F766E",
               "count": 1
@@ -209,7 +209,7 @@
             {
               "department": "Design",
               "count": 3,
-              "avgScore": 55.2
+              "avgScore": 55.6
             },
             {
               "department": "Engineering",
@@ -231,7 +231,7 @@
             },
             {
               "employeeId": "emp-003",
-              "score": 34.6,
+              "score": 35,
               "completed": 0,
               "total": 3
             },
@@ -275,7 +275,7 @@
             },
             {
               "employeeId": "emp-003",
-              "score": 34.6,
+              "score": 35,
               "completed": 0,
               "total": 3
             },
@@ -288,72 +288,72 @@
           ],
           "completionTrend": [
             {
-              "date": "2026-10-02",
+              "date": "2026-12-13",
               "created": 0,
               "completed": 0
             },
             {
-              "date": "2026-10-03",
+              "date": "2026-12-14",
               "created": 0,
               "completed": 0
             },
             {
-              "date": "2026-10-04",
+              "date": "2026-12-15",
               "created": 0,
               "completed": 0
             },
             {
-              "date": "2026-10-05",
+              "date": "2026-12-16",
               "created": 0,
               "completed": 0
             },
             {
-              "date": "2026-10-06",
+              "date": "2026-12-17",
               "created": 0,
               "completed": 0
             },
             {
-              "date": "2026-10-07",
+              "date": "2026-12-18",
               "created": 0,
               "completed": 0
             },
             {
-              "date": "2026-10-08",
+              "date": "2026-12-19",
               "created": 0,
               "completed": 0
             },
             {
-              "date": "2026-10-09",
+              "date": "2026-12-20",
               "created": 0,
               "completed": 0
             },
             {
-              "date": "2026-10-10",
+              "date": "2026-12-21",
               "created": 0,
               "completed": 0
             },
             {
-              "date": "2026-10-11",
+              "date": "2026-12-22",
               "created": 0,
               "completed": 0
             },
             {
-              "date": "2026-10-12",
+              "date": "2026-12-23",
               "created": 0,
               "completed": 0
             },
             {
-              "date": "2026-10-13",
+              "date": "2026-12-24",
               "created": 0,
               "completed": 0
             },
             {
-              "date": "2026-10-14",
+              "date": "2026-12-25",
               "created": 0,
               "completed": 0
             },
             {
-              "date": "2026-10-15",
+              "date": "2026-12-26",
               "created": 7,
               "completed": 1
             }
@@ -368,10 +368,10 @@
       "actor": "employee",
       "title": "Employee performance page shows target + warning",
       "ok": true,
-      "detail": "score=34.6, targets=3, warnings=1",
+      "detail": "score=35, targets=3, warnings=1",
       "data": {
         "employeeId": "emp-003",
-        "overallScore": 34.6,
+        "overallScore": 35,
         "currentTargets": 3,
         "completed": 0,
         "remaining": 11,
@@ -379,8 +379,8 @@
         "delayedTasks": 20,
         "monthlyTrend": [
           {
-            "month": "2026-10",
-            "score": 34.6
+            "month": "2026-12",
+            "score": 35
           }
         ],
         "targets": [
@@ -413,8 +413,8 @@
             "riskLevel": "critical",
             "performanceScore": 0,
             "companyId": "cmp_rootk_001",
-            "createdAt": "2026-10-15T08:46:24.764Z",
-            "updatedAt": "2026-10-15T08:46:24.764Z",
+            "createdAt": "2026-12-26T00:35:57.094Z",
+            "updatedAt": "2026-12-26T00:35:57.094Z",
             "createdBy": "user-admin",
             "updatedBy": "user-admin",
             "deletedAt": null,
@@ -433,7 +433,7 @@
               "totalDays": 8,
               "elapsedDays": 8,
               "requiredDailyRate": 7,
-              "completionForecast": "2026-11-03T00:46:37.134Z",
+              "completionForecast": "2027-01-13T16:36:09.267Z",
               "trend": "critical",
               "riskLevel": "critical",
               "health": "delayed",
@@ -470,8 +470,8 @@
             "riskLevel": "critical",
             "performanceScore": 28.4,
             "companyId": "cmp_rootk_001",
-            "createdAt": "2026-10-15T08:46:24.764Z",
-            "updatedAt": "2026-10-15T08:46:24.764Z",
+            "createdAt": "2026-12-26T00:35:57.094Z",
+            "updatedAt": "2026-12-26T00:35:57.094Z",
             "createdBy": "user-admin",
             "updatedBy": "user-admin",
             "deletedAt": null,
@@ -490,7 +490,7 @@
               "totalDays": 11,
               "elapsedDays": 11,
               "requiredDailyRate": 1,
-              "completionForecast": "2026-10-20T20:46:37.136Z",
+              "completionForecast": "2026-12-31T12:36:09.269Z",
               "trend": "critical",
               "riskLevel": "critical",
               "health": "delayed",
@@ -498,17 +498,17 @@
             }
           },
           {
-            "id": "pt_532793fb668d4842",
+            "id": "pt_a0575758b4fb444f",
             "title": "Agent Demo — 5 Site Visits",
             "description": "Live agent scenario: auto-generate 5 visit tasks; progress must come from task completion only.",
-            "categoryId": "tcat_50a14380fd294cef",
-            "typeId": "ttype_b80d021af0f8492b",
+            "categoryId": "tcat_a3c80bc43f274143",
+            "typeId": "ttype_e7ea2cf4b85442a5",
             "templateId": null,
             "quantity": 5,
             "unit": "visits",
             "completedQuantity": 2,
-            "startDate": "2026-10-15",
-            "endDate": "2026-10-22",
+            "startDate": "2026-12-26",
+            "endDate": "2027-01-02",
             "priority": "high",
             "weight": 1,
             "assigneeScope": "employee",
@@ -524,31 +524,31 @@
             "riskLevel": "low",
             "notes": "Created by Target User Agent",
             "expectedCompletion": null,
-            "performanceScore": 75.5,
-            "assignedAt": "2026-10-15T08:46:27.638Z",
+            "performanceScore": 76.7,
+            "assignedAt": "2026-12-26T00:36:00.416Z",
             "completedAt": null,
             "companyId": "cmp_rootk_001",
-            "createdAt": "2026-10-15T08:46:27.638Z",
-            "updatedAt": "2026-10-15T08:46:33.165Z",
+            "createdAt": "2026-12-26T00:36:00.416Z",
+            "updatedAt": "2026-12-26T00:36:05.148Z",
             "createdBy": "emp-001",
             "updatedBy": "emp-003",
             "deletedAt": null,
             "isArchived": false,
-            "version": 2,
+            "version": 3,
             "metadata": {},
             "metrics": {
               "completed": 2,
               "remaining": 3,
               "percentage": 40,
-              "expectedProgress": 6.1,
+              "expectedProgress": 1.4,
               "actualProgress": 40,
-              "variance": 33.9,
-              "performanceScore": 75.5,
-              "remainingDays": 7.5,
+              "variance": 38.6,
+              "performanceScore": 76.7,
+              "remainingDays": 7.9,
               "totalDays": 8,
-              "elapsedDays": 0.5,
+              "elapsedDays": 0.1,
               "requiredDailyRate": 0.4,
-              "completionForecast": "2026-10-16T02:26:32.842Z",
+              "completionForecast": "2026-12-26T04:30:23.175Z",
               "trend": "ahead",
               "riskLevel": "low",
               "health": "excellent",
@@ -565,17 +565,17 @@
       "ok": true,
       "detail": "status=completed, percentage=100%",
       "data": {
-        "id": "pt_532793fb668d4842",
+        "id": "pt_a0575758b4fb444f",
         "title": "Agent Demo — 5 Site Visits",
         "description": "Live agent scenario: auto-generate 5 visit tasks; progress must come from task completion only.",
-        "categoryId": "tcat_50a14380fd294cef",
-        "typeId": "ttype_b80d021af0f8492b",
+        "categoryId": "tcat_a3c80bc43f274143",
+        "typeId": "ttype_e7ea2cf4b85442a5",
         "templateId": null,
         "quantity": 5,
         "unit": "visits",
         "completedQuantity": 5,
-        "startDate": "2026-10-15",
-        "endDate": "2026-10-22",
+        "startDate": "2026-12-26",
+        "endDate": "2027-01-02",
         "priority": "high",
         "weight": 1,
         "assigneeScope": "employee",
@@ -592,30 +592,30 @@
         "notes": "Created by Target User Agent",
         "expectedCompletion": null,
         "performanceScore": 100,
-        "assignedAt": "2026-10-15T08:46:27.638Z",
-        "completedAt": "2026-10-15T08:46:39.904Z",
+        "assignedAt": "2026-12-26T00:36:00.416Z",
+        "completedAt": "2026-12-26T00:36:12.214Z",
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:27.638Z",
-        "updatedAt": "2026-10-15T08:46:39.904Z",
+        "createdAt": "2026-12-26T00:36:00.416Z",
+        "updatedAt": "2026-12-26T00:36:12.214Z",
         "createdBy": "emp-001",
         "updatedBy": "emp-003",
         "deletedAt": null,
         "isArchived": false,
-        "version": 4,
+        "version": 5,
         "metadata": {},
         "metrics": {
           "completed": 5,
           "remaining": 0,
           "percentage": 100,
-          "expectedProgress": 6.1,
+          "expectedProgress": 1.4,
           "actualProgress": 100,
-          "variance": 93.9,
+          "variance": 98.6,
           "performanceScore": 100,
-          "remainingDays": 7.5,
+          "remainingDays": 7.9,
           "totalDays": 8,
-          "elapsedDays": 0.5,
+          "elapsedDays": 0.1,
           "requiredDailyRate": 0,
-          "completionForecast": "2026-10-15T08:46:40.413Z",
+          "completionForecast": "2026-12-26T00:36:12.782Z",
           "trend": "ahead",
           "riskLevel": "low",
           "health": "excellent",
@@ -627,7 +627,7 @@
   "storage": {
     "categories": [
       {
-        "id": "tcat_50a14380fd294cef",
+        "id": "tcat_a3c80bc43f274143",
         "name": "Agent Demo — Operations",
         "color": "#0F766E",
         "icon": "Building2",
@@ -635,8 +635,8 @@
         "active": true,
         "sortOrder": 90,
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:26.496Z",
-        "updatedAt": "2026-10-15T08:46:26.496Z",
+        "createdAt": "2026-12-26T00:35:59.161Z",
+        "updatedAt": "2026-12-26T00:35:59.161Z",
         "createdBy": "emp-001",
         "updatedBy": "emp-001",
         "deletedAt": null,
@@ -653,8 +653,8 @@
         "active": true,
         "sortOrder": 1,
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:24.764Z",
-        "updatedAt": "2026-10-15T08:46:24.764Z",
+        "createdAt": "2026-12-26T00:35:57.094Z",
+        "updatedAt": "2026-12-26T00:35:57.094Z",
         "createdBy": "user-admin",
         "updatedBy": "user-admin",
         "deletedAt": null,
@@ -671,8 +671,8 @@
         "active": true,
         "sortOrder": 2,
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:24.764Z",
-        "updatedAt": "2026-10-15T08:46:24.764Z",
+        "createdAt": "2026-12-26T00:35:57.094Z",
+        "updatedAt": "2026-12-26T00:35:57.094Z",
         "createdBy": "user-admin",
         "updatedBy": "user-admin",
         "deletedAt": null,
@@ -689,8 +689,8 @@
         "active": true,
         "sortOrder": 3,
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:24.764Z",
-        "updatedAt": "2026-10-15T08:46:24.764Z",
+        "createdAt": "2026-12-26T00:35:57.094Z",
+        "updatedAt": "2026-12-26T00:35:57.094Z",
         "createdBy": "user-admin",
         "updatedBy": "user-admin",
         "deletedAt": null,
@@ -707,8 +707,8 @@
         "active": true,
         "sortOrder": 4,
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:24.764Z",
-        "updatedAt": "2026-10-15T08:46:24.764Z",
+        "createdAt": "2026-12-26T00:35:57.094Z",
+        "updatedAt": "2026-12-26T00:35:57.094Z",
         "createdBy": "user-admin",
         "updatedBy": "user-admin",
         "deletedAt": null,
@@ -719,8 +719,8 @@
     ],
     "types": [
       {
-        "id": "ttype_b80d021af0f8492b",
-        "categoryId": "tcat_50a14380fd294cef",
+        "id": "ttype_e7ea2cf4b85442a5",
+        "categoryId": "tcat_a3c80bc43f274143",
         "name": "Site Visits",
         "description": "On-site customer visits",
         "unit": "visits",
@@ -728,8 +728,8 @@
         "active": true,
         "sortOrder": 1,
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:26.648Z",
-        "updatedAt": "2026-10-15T08:46:26.648Z",
+        "createdAt": "2026-12-26T00:35:59.418Z",
+        "updatedAt": "2026-12-26T00:35:59.418Z",
         "createdBy": "emp-001",
         "updatedBy": "emp-001",
         "deletedAt": null,
@@ -747,8 +747,8 @@
         "active": true,
         "sortOrder": 1,
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:24.764Z",
-        "updatedAt": "2026-10-15T08:46:24.764Z",
+        "createdAt": "2026-12-26T00:35:57.094Z",
+        "updatedAt": "2026-12-26T00:35:57.094Z",
         "createdBy": "user-admin",
         "updatedBy": "user-admin",
         "deletedAt": null,
@@ -766,8 +766,8 @@
         "active": true,
         "sortOrder": 2,
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:24.764Z",
-        "updatedAt": "2026-10-15T08:46:24.764Z",
+        "createdAt": "2026-12-26T00:35:57.094Z",
+        "updatedAt": "2026-12-26T00:35:57.094Z",
         "createdBy": "user-admin",
         "updatedBy": "user-admin",
         "deletedAt": null,
@@ -785,8 +785,8 @@
         "active": true,
         "sortOrder": 3,
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:24.764Z",
-        "updatedAt": "2026-10-15T08:46:24.764Z",
+        "createdAt": "2026-12-26T00:35:57.094Z",
+        "updatedAt": "2026-12-26T00:35:57.094Z",
         "createdBy": "user-admin",
         "updatedBy": "user-admin",
         "deletedAt": null,
@@ -804,8 +804,8 @@
         "active": true,
         "sortOrder": 1,
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:24.764Z",
-        "updatedAt": "2026-10-15T08:46:24.764Z",
+        "createdAt": "2026-12-26T00:35:57.094Z",
+        "updatedAt": "2026-12-26T00:35:57.094Z",
         "createdBy": "user-admin",
         "updatedBy": "user-admin",
         "deletedAt": null,
@@ -823,8 +823,8 @@
         "active": true,
         "sortOrder": 2,
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:24.764Z",
-        "updatedAt": "2026-10-15T08:46:24.764Z",
+        "createdAt": "2026-12-26T00:35:57.094Z",
+        "updatedAt": "2026-12-26T00:35:57.094Z",
         "createdBy": "user-admin",
         "updatedBy": "user-admin",
         "deletedAt": null,
@@ -842,8 +842,8 @@
         "active": true,
         "sortOrder": 1,
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:24.764Z",
-        "updatedAt": "2026-10-15T08:46:24.764Z",
+        "createdAt": "2026-12-26T00:35:57.094Z",
+        "updatedAt": "2026-12-26T00:35:57.094Z",
         "createdBy": "user-admin",
         "updatedBy": "user-admin",
         "deletedAt": null,
@@ -862,8 +862,8 @@
         "sortOrder": 2,
         "metadata": {},
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:24.764Z",
-        "updatedAt": "2026-10-15T08:46:24.764Z",
+        "createdAt": "2026-12-26T00:35:57.094Z",
+        "updatedAt": "2026-12-26T00:35:57.094Z",
         "createdBy": "user-admin",
         "updatedBy": "user-admin",
         "deletedAt": null,
@@ -911,8 +911,8 @@
           }
         ],
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:24.764Z",
-        "updatedAt": "2026-10-15T08:46:24.764Z",
+        "createdAt": "2026-12-26T00:35:57.094Z",
+        "updatedAt": "2026-12-26T00:35:57.094Z",
         "createdBy": "user-admin",
         "updatedBy": "user-admin",
         "deletedAt": null,
@@ -939,8 +939,8 @@
           }
         ],
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:24.764Z",
-        "updatedAt": "2026-10-15T08:46:24.764Z",
+        "createdAt": "2026-12-26T00:35:57.094Z",
+        "updatedAt": "2026-12-26T00:35:57.094Z",
         "createdBy": "user-admin",
         "updatedBy": "user-admin",
         "deletedAt": null,
@@ -951,17 +951,17 @@
     ],
     "targets": [
       {
-        "id": "pt_532793fb668d4842",
+        "id": "pt_a0575758b4fb444f",
         "title": "Agent Demo — 5 Site Visits",
         "description": "Live agent scenario: auto-generate 5 visit tasks; progress must come from task completion only.",
-        "categoryId": "tcat_50a14380fd294cef",
-        "typeId": "ttype_b80d021af0f8492b",
+        "categoryId": "tcat_a3c80bc43f274143",
+        "typeId": "ttype_e7ea2cf4b85442a5",
         "templateId": null,
         "quantity": 5,
         "unit": "visits",
         "completedQuantity": 5,
-        "startDate": "2026-10-15",
-        "endDate": "2026-10-22",
+        "startDate": "2026-12-26",
+        "endDate": "2027-01-02",
         "priority": "high",
         "weight": 1,
         "assigneeScope": "employee",
@@ -978,16 +978,16 @@
         "notes": "Created by Target User Agent",
         "expectedCompletion": null,
         "performanceScore": 100,
-        "assignedAt": "2026-10-15T08:46:27.638Z",
-        "completedAt": "2026-10-15T08:46:39.904Z",
+        "assignedAt": "2026-12-26T00:36:00.416Z",
+        "completedAt": "2026-12-26T00:36:12.214Z",
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:27.638Z",
-        "updatedAt": "2026-10-15T08:46:39.904Z",
+        "createdAt": "2026-12-26T00:36:00.416Z",
+        "updatedAt": "2026-12-26T00:36:12.214Z",
         "createdBy": "emp-001",
         "updatedBy": "emp-003",
         "deletedAt": null,
         "isArchived": false,
-        "version": 4,
+        "version": 5,
         "metadata": {}
       },
       {
@@ -1019,8 +1019,8 @@
         "riskLevel": "critical",
         "performanceScore": 0,
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:24.764Z",
-        "updatedAt": "2026-10-15T08:46:24.764Z",
+        "createdAt": "2026-12-26T00:35:57.094Z",
+        "updatedAt": "2026-12-26T00:35:57.094Z",
         "createdBy": "user-admin",
         "updatedBy": "user-admin",
         "deletedAt": null,
@@ -1057,8 +1057,8 @@
         "riskLevel": "critical",
         "performanceScore": 0,
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:24.764Z",
-        "updatedAt": "2026-10-15T08:46:24.764Z",
+        "createdAt": "2026-12-26T00:35:57.094Z",
+        "updatedAt": "2026-12-26T00:35:57.094Z",
         "createdBy": "user-admin",
         "updatedBy": "user-admin",
         "deletedAt": null,
@@ -1095,8 +1095,8 @@
         "riskLevel": "medium",
         "performanceScore": 90,
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:24.764Z",
-        "updatedAt": "2026-10-15T08:46:24.764Z",
+        "createdAt": "2026-12-26T00:35:57.094Z",
+        "updatedAt": "2026-12-26T00:35:57.094Z",
         "createdBy": "user-admin",
         "updatedBy": "user-admin",
         "deletedAt": null,
@@ -1133,8 +1133,8 @@
         "riskLevel": "critical",
         "performanceScore": 0,
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:24.764Z",
-        "updatedAt": "2026-10-15T08:46:24.764Z",
+        "createdAt": "2026-12-26T00:35:57.094Z",
+        "updatedAt": "2026-12-26T00:35:57.094Z",
         "createdBy": "user-admin",
         "updatedBy": "user-admin",
         "deletedAt": null,
@@ -1171,8 +1171,8 @@
         "riskLevel": "critical",
         "performanceScore": 0,
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:24.764Z",
-        "updatedAt": "2026-10-15T08:46:24.764Z",
+        "createdAt": "2026-12-26T00:35:57.094Z",
+        "updatedAt": "2026-12-26T00:35:57.094Z",
         "createdBy": "user-admin",
         "updatedBy": "user-admin",
         "deletedAt": null,
@@ -1210,8 +1210,8 @@
         "riskLevel": "critical",
         "performanceScore": 28.4,
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:24.764Z",
-        "updatedAt": "2026-10-15T08:46:24.764Z",
+        "createdAt": "2026-12-26T00:35:57.094Z",
+        "updatedAt": "2026-12-26T00:35:57.094Z",
         "createdBy": "user-admin",
         "updatedBy": "user-admin",
         "deletedAt": null,
@@ -1222,19 +1222,19 @@
     ],
     "warnings": [
       {
-        "id": "tw_7d502cf5fb2243cc",
-        "targetId": "pt_532793fb668d4842",
+        "id": "tw_fe8f3f882e5349a0",
+        "targetId": "pt_a0575758b4fb444f",
         "employeeId": "emp-003",
         "reason": "Agent Demo: pace behind after first day of visits",
         "managerNotes": "Please complete at least one visit daily",
         "requiredAction": "Finish 2 more visits within 48 hours",
         "penaltyType": "performance_note",
         "penaltyNote": "Logged by Target User Agent",
-        "acknowledgedAt": "2026-10-15T08:46:34.712Z",
+        "acknowledgedAt": "2026-12-26T00:36:07.071Z",
         "acknowledgedBy": "emp-003",
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:33.423Z",
-        "updatedAt": "2026-10-15T08:46:34.712Z",
+        "createdAt": "2026-12-26T00:36:05.841Z",
+        "updatedAt": "2026-12-26T00:36:07.072Z",
         "createdBy": "emp-001",
         "updatedBy": "emp-003",
         "deletedAt": null,
@@ -1254,8 +1254,8 @@
         "acknowledgedAt": null,
         "acknowledgedBy": null,
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:24.764Z",
-        "updatedAt": "2026-10-15T08:46:24.764Z",
+        "createdAt": "2026-12-26T00:35:57.094Z",
+        "updatedAt": "2026-12-26T00:35:57.094Z",
         "createdBy": "user-admin",
         "updatedBy": "user-admin",
         "deletedAt": null,
@@ -1275,8 +1275,8 @@
         "acknowledgedAt": null,
         "acknowledgedBy": null,
         "companyId": "cmp_rootk_001",
-        "createdAt": "2026-10-15T08:46:24.764Z",
-        "updatedAt": "2026-10-15T08:46:24.764Z",
+        "createdAt": "2026-12-26T00:35:57.094Z",
+        "updatedAt": "2026-12-26T00:35:57.094Z",
         "createdBy": "user-admin",
         "updatedBy": "user-admin",
         "deletedAt": null,
@@ -1293,7 +1293,7 @@
     "delayed": 1,
     "critical": 5,
     "completionRate": 14.3,
-    "averagePerformance": 27.7,
+    "averagePerformance": 27.9,
     "employeesAtRisk": 4,
     "upcomingDeadlines": 5,
     "byCategory": [
@@ -1316,7 +1316,7 @@
         "count": 3
       },
       {
-        "id": "tcat_50a14380fd294cef",
+        "id": "tcat_a3c80bc43f274143",
         "name": "Agent Demo — Operations",
         "color": "#0F766E",
         "count": 1
@@ -1348,7 +1348,7 @@
       {
         "department": "Design",
         "count": 3,
-        "avgScore": 55.2
+        "avgScore": 55.6
       },
       {
         "department": "Engineering",
@@ -1370,7 +1370,7 @@
       },
       {
         "employeeId": "emp-003",
-        "score": 34.6,
+        "score": 35,
         "completed": 0,
         "total": 3
       },
@@ -1414,7 +1414,7 @@
       },
       {
         "employeeId": "emp-003",
-        "score": 34.6,
+        "score": 35,
         "completed": 0,
         "total": 3
       },
@@ -1427,76 +1427,76 @@
     ],
     "completionTrend": [
       {
-        "date": "2026-10-02",
+        "date": "2026-12-13",
         "created": 0,
         "completed": 0
       },
       {
-        "date": "2026-10-03",
+        "date": "2026-12-14",
         "created": 0,
         "completed": 0
       },
       {
-        "date": "2026-10-04",
+        "date": "2026-12-15",
         "created": 0,
         "completed": 0
       },
       {
-        "date": "2026-10-05",
+        "date": "2026-12-16",
         "created": 0,
         "completed": 0
       },
       {
-        "date": "2026-10-06",
+        "date": "2026-12-17",
         "created": 0,
         "completed": 0
       },
       {
-        "date": "2026-10-07",
+        "date": "2026-12-18",
         "created": 0,
         "completed": 0
       },
       {
-        "date": "2026-10-08",
+        "date": "2026-12-19",
         "created": 0,
         "completed": 0
       },
       {
-        "date": "2026-10-09",
+        "date": "2026-12-20",
         "created": 0,
         "completed": 0
       },
       {
-        "date": "2026-10-10",
+        "date": "2026-12-21",
         "created": 0,
         "completed": 0
       },
       {
-        "date": "2026-10-11",
+        "date": "2026-12-22",
         "created": 0,
         "completed": 0
       },
       {
-        "date": "2026-10-12",
+        "date": "2026-12-23",
         "created": 0,
         "completed": 0
       },
       {
-        "date": "2026-10-13",
+        "date": "2026-12-24",
         "created": 0,
         "completed": 0
       },
       {
-        "date": "2026-10-14",
+        "date": "2026-12-25",
         "created": 0,
         "completed": 0
       },
       {
-        "date": "2026-10-15",
+        "date": "2026-12-26",
         "created": 7,
         "completed": 1
       }
     ]
   },
-  "agentTargetId": "pt_532793fb668d4842"
+  "agentTargetId": "pt_a0575758b4fb444f"
 }

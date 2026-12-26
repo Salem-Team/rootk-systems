@@ -99,7 +99,7 @@
   --space-page-y: 1.5rem;
   /* Mobile chrome clearance — keep sticky/FAB/nav math in one place */
   --chrome-h: 3.25rem;
-  --chrome-sticky-top: 3.25rem;
+  --chrome-sticky-top: calc(3.25rem + env(safe-area-inset-top, 0px));
   --mobile-nav-clearance: calc(7rem + env(safe-area-inset-bottom, 0px));
   --mobile-fab-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
   --mobile-action-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
@@ -108,7 +108,7 @@
 @media (min-width: 640px) {
   :root {
     --chrome-h: 3.4rem;
-    --chrome-sticky-top: 3.4rem;
+    --chrome-sticky-top: calc(3.4rem + env(safe-area-inset-top, 0px));
   }
 }
 

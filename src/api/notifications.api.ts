@@ -65,3 +65,27 @@ export function postMarkAllNotificationsRead(): Promise<
 > {
   return api.post(API_ROUTES.notifications.readAll, {}, []);
 }
+
+/** POST /notifications/devices */
+export function postPushDevice(
+  token: string,
+  platform: string
+): Promise<ApiResponse<{ registered: boolean }>> {
+  return api.post(
+    API_ROUTES.notifications.devices,
+    { token, platform },
+    { registered: false }
+  );
+}
+
+/** POST /notifications/devices/remove */
+export function postRemovePushDevice(
+  token: string,
+  platform: string
+): Promise<ApiResponse<{ removed: boolean }>> {
+  return api.post(
+    API_ROUTES.notifications.removeDevice,
+    { token, platform },
+    { removed: false }
+  );
+}

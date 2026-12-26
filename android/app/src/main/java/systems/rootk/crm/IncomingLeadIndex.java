@@ -4,9 +4,10 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import java.util.ArrayList;
 import java.util.List;
+import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Phone → lead snapshot so a ringing call can show request and budget without the WebView. */
+/** Phone → lead snapshot so a ringing call can show the client without the WebView. */
 final class IncomingLeadIndex {
 
     static final class Card {
@@ -19,24 +20,74 @@ final class IncomingLeadIndex {
         String request = "";
         String budgetLabel = "";
         String budget = "";
+        String industryLabel = "";
+        String industry = "";
+        String feedbackLabel = "";
+        String feedback = "";
         String openLabel = "";
         String dismissLabel = "";
         boolean rtl = true;
 
         String notificationBody() {
-        StringBuilder body = new StringBuilder();
-        if (!name.isEmpty()) body.append(name);
-        if (!request.isEmpty()) {
-            if (body.length() > 0) body.append('\n');
-            if (!requestLabel.isEmpty()) body.append(requestLabel).append(": ");
-            body.append(request);
+            StringBuilder body = new StringBuilder();
+            line(body, feedbackLabel, feedback);
+            line(body, budgetLabel, budget);
+            line(body, requestLabel, request);
+            line(body, industryLabel, industry);
+            return body.toString();
         }
-        if (!budget.isEmpty()) {
+
+        private static void line(StringBuilder body, String label, String value) {
+            if (value.isEmpty()) return;
             if (body.length() > 0) body.append('\n');
-            if (!budgetLabel.isEmpty()) body.append(budgetLabel).append(": ");
-            body.append(budget);
+            if (!label.isEmpty()) body.append(label).append(": ");
+            body.append(value);
         }
-        return body.toString();
+
+        static Card fromJson(JSONObject json) {
+            Card card = new Card();
+            card.leadId = json.optString("leadId", "");
+            card.title = json.optString("title", "");
+            card.name = json.optString("name", "");
+            card.phone = json.optString("phone", "");
+            card.company = json.optString("company", "");
+            card.requestLabel = json.optString("requestLabel", "");
+            card.request = json.optString("request", "");
+            card.budgetLabel = json.optString("budgetLabel", "");
+            card.budget = json.optString("budget", "");
+            card.industryLabel = json.optString("industryLabel", "");
+            card.industry = json.optString("industry", "");
+            card.feedbackLabel = json.optString("feedbackLabel", "");
+            card.feedback = json.optString("feedback", "");
+            card.openLabel = json.optString("openLabel", "");
+            card.dismissLabel = json.optString("dismissLabel", "");
+            card.rtl = json.optBoolean("rtl", true);
+            return card;
+        }
+
+        String toJson() {
+            try {
+                return new JSONObject()
+                    .put("leadId", leadId)
+                    .put("title", title)
+                    .put("name", name)
+                    .put("phone", phone)
+                    .put("company", company)
+                    .put("requestLabel", requestLabel)
+                    .put("request", request)
+                    .put("budgetLabel", budgetLabel)
+                    .put("budget", budget)
+                    .put("industryLabel", industryLabel)
+                    .put("industry", industry)
+                    .put("feedbackLabel", feedbackLabel)
+                    .put("feedback", feedback)
+                    .put("openLabel", openLabel)
+                    .put("dismissLabel", dismissLabel)
+                    .put("rtl", rtl)
+                    .toString();
+            } catch (JSONException impossible) {
+                return "{}";
+            }
         }
     }
 
@@ -98,11 +149,15 @@ final class IncomingLeadIndex {
         card.company = row.optString("company", "");
         card.request = row.optString("request", "");
         card.budget = row.optString("budget", "");
+        card.industry = row.optString("industry", "");
+        card.feedback = row.optString("feedback", "");
         card.rtl = root.optBoolean("rtl", true);
         if (labels != null) {
             card.title = labels.optString("title", "");
             card.requestLabel = labels.optString("request", "");
             card.budgetLabel = labels.optString("budget", "");
+            card.industryLabel = labels.optString("industry", "");
+            card.feedbackLabel = labels.optString("feedback", "");
             card.openLabel = labels.optString("open", "");
             card.dismissLabel = labels.optString("hide", "");
             String empty = labels.optString("empty", "");

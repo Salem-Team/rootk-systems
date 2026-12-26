@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { App } from "@capacitor/app";
 import { isApiMode } from "@/lib/env";
-import { CRM_UPDATED_EVENT, emitCrmOpenLead } from "@/lib/events";
+import { CRM_UPDATED_EVENT } from "@/lib/events";
 import { isNativeApp } from "@/lib/native/platform";
 import {
   bindCrmFollowUpNotificationActions,
@@ -13,7 +13,7 @@ import {
 } from "@/lib/native/crm-follow-up-notifications";
 import { processLocalCrmFollowUpReminders } from "@/services/crm/crm-follow-up-reminders.service";
 import { getCrmLeads } from "@/services/crm/crm-leads.service";
-import { useSessionStore } from "@/stores/session-store";
+import { getWorkEmployeeIdFromUser, useSessionStore } from "@/stores/session-store";
 import { useTranslation } from "@/hooks/use-translation";
 
 const TICK_MS = 60_000;
@@ -25,12 +25,15 @@ async function loadOwnedFollowUps(employeeId: string) {
   for (let page = 1; page <= 4; page += 1) {
     const res = await getCrmLeads({
       status: "active",
+      excludeLost: true,
       ownerEmployeeId: employeeId || undefined,
       page,
       pageSize,
       sort: "nextFollowUpAt",
       order: "asc",
     });
+    // Offline or signed out: keep the alarms already on the phone.
+    if (!res.success) return null;
     const batch = res.data?.items ?? [];
     items.push(...batch);
     if (batch.length < pageSize || items.length >= (res.data?.total ?? 0)) break;
@@ -38,10 +41,10 @@ async function loadOwnedFollowUps(employeeId: string) {
   return items;
 }
 
-/** Local poller + native OS alarms for call/meeting follow-ups. */
+/** Local poller + native OS alarms for scheduled follow-ups. */
 export function useCrmFollowUpReminders() {
   const authenticated = useSessionStore((s) => s.authenticated);
-  const employeeId = useSessionStore((s) => s.user.employeeId);
+  const employeeId = useSessionStore((s) => getWorkEmployeeIdFromUser(s.user));
   const { locale } = useTranslation();
   const router = useRouter();
 
@@ -74,7 +77,7 @@ export function useCrmFollowUpReminders() {
     const sync = async () => {
       if (cancelled) return;
       const leads = await loadOwnedFollowUps(ownerId);
-      if (cancelled) return;
+      if (cancelled || !leads) return;
       await syncNativeCrmFollowUpReminders(
         leads,
         locale === "ar" ? "ar" : "en"
@@ -105,7 +108,6 @@ export function useCrmFollowUpReminders() {
     let detach: (() => void) | undefined;
     void bindCrmFollowUpNotificationActions((leadId) => {
       router.push(`/crm?lead=${leadId}`);
-      emitCrmOpenLead(leadId);
     }).then((fn) => {
       detach = fn;
     });

@@ -90,6 +90,15 @@
             android:theme="@style/IncomingLeadTheme"
             android:turnScreenOn="true" />
 
+        <!-- Only the system can send this protected broadcast. -->
+        <receiver
+            android:name=".PhoneStateReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PHONE_STATE" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".RootkCallScreeningService"
             android:exported="true"
@@ -98,6 +107,10 @@
                 <action android:name="android.telecom.CallScreeningService" />
             </intent-filter>
         </service>
+
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_rootk" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

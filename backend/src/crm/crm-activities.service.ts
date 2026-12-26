@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from "@nestjs/comm
 import {
   CrmActivityType,
   CrmNextAction,
+  CrmStageCategory,
   NotificationAudience,
   type Prisma,
 } from "@prisma/client";
@@ -296,8 +297,15 @@ export class CrmActivitiesService {
     const resolvedLossReasonId = ft.isLossReason
       ? feedbackTypeId
       : lead.lossReasonTypeId;
-    if (ft.isLossReason) {
-      leadPatch.lossReasonTypeId = feedbackTypeId;
+    // Without a chosen type `ft` is the "Other" fallback, which is not a loss reason.
+    if (ft.isLossReason && body.feedbackTypeId) {
+      const stage = await this.prisma.crmStage.findFirst({
+        where: { id: stageId ?? lead.stageId, companyId, deletedAt: null },
+        select: { category: true },
+      });
+      if (stage?.category === CrmStageCategory.lost) {
+        leadPatch.lossReasonTypeId = feedbackTypeId;
+      }
     }
     if (stageId && stageId !== lead.stageId) {
       const stagePatch: {
@@ -377,7 +385,7 @@ export class CrmActivitiesService {
       companyId,
       deletedAt: null,
       lead: {
-        ...this.shared.scopeOwnerFilter(actor, ownerIds),
+        ...this.shared.visibleLeadFilter(actor, ownerIds),
       },
     };
 
@@ -427,7 +435,7 @@ export class CrmActivitiesService {
       ...(query.leadId ? { leadId: query.leadId } : {}),
       lead: {
         ...(includeDeletedLead ? {} : { deletedAt: null }),
-        ...this.shared.scopeOwnerFilter(actor, ownerIds),
+        ...this.shared.visibleLeadFilter(actor, ownerIds),
         ...this.shared.extraOwnerFilter(ownerIds, query.ownerEmployeeId),
       },
     };

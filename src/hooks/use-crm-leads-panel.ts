@@ -14,7 +14,7 @@ import {
 } from "@/lib/crm/lead-filter-facets";
 import { ensureCrmList, ensurePaginatedLeads } from "@/lib/crm-normalize";
 import { emitCrmUpdated, CRM_UPDATED_EVENT } from "@/lib/events";
-import { bulkUpdateCrmLeads, getCrmLeads } from "@/services/crm.service";
+import { bulkUpdateCrmLeads, getAllCrmLeads } from "@/services/crm.service";
 import type { Employee } from "@/types";
 import type {
   CrmLead,
@@ -123,16 +123,14 @@ export function useCrmLeadsPanel({
   useEffect(() => {
     let cancelled = false;
     async function loadFacets() {
-      const res = await getCrmLeads({
+      const res = await getAllCrmLeads({
         search: filters.search,
         recordType: filters.recordType ?? "lead",
-        page: 1,
-        pageSize: 500,
         sort: "updatedAt",
         order: "desc",
       });
       if (cancelled) return;
-      if (res.success) setFacetLeads(res.data.items);
+      if (res.success) setFacetLeads(res.data);
     }
     void loadFacets();
     const onUpdate = () => {

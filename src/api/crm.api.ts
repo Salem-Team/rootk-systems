@@ -27,6 +27,8 @@ import type {
   CrmCall,
   CrmClientRequest,
   CrmPhoneDuplicateGroup,
+  CrmCallerCard,
+  CrmLeadRing,
   CrmPhoneMatchResult,
   CrmSalesPerformanceRow,
   CrmSalesProfile,
@@ -254,6 +256,12 @@ export async function deleteCrmLead(
   );
 }
 
+export async function postCrmLeadRestore(
+  id: string
+): Promise<ApiResponse<CrmLead | null>> {
+  return emitIfOk(await api.post(API_ROUTES.crm.leadRestore(id), {}, null));
+}
+
 export async function postCrmBulkLeads(
   body: BulkLeadsInput
 ): Promise<ApiResponse<{ updated: number }>> {
@@ -394,6 +402,12 @@ export async function fetchCrmActivities(
   return withData(res, ensurePaginatedActivities(res.data));
 }
 
+export async function fetchCrmCallerCards(
+  phone?: string
+): Promise<ApiResponse<CrmCallerCard[]>> {
+  return api.getList(`${API_ROUTES.crm.callerCards}${toQuery({ phone })}`);
+}
+
 export async function fetchCrmLeadMatch(
   phone: string
 ): Promise<ApiResponse<CrmPhoneMatchResult | null>> {
@@ -416,6 +430,23 @@ export async function postCrmLeadCall(
 ): Promise<ApiResponse<CrmCall | null>> {
   return emitIfOk(
     await api.post(API_ROUTES.crm.leadCalls(leadId), body, null)
+  );
+}
+
+export async function postCrmLeadRing(
+  ring: CrmLeadRing
+): Promise<ApiResponse<{ ok: boolean } | null>> {
+  return emitIfOk(
+    await api.post(
+      API_ROUTES.crm.leadRings(ring.leadId),
+      {
+        externalCallId: ring.id,
+        phoneNumber: ring.phone,
+        startedAt: new Date(ring.at).toISOString(),
+        status: ring.status,
+      },
+      null
+    )
   );
 }
 

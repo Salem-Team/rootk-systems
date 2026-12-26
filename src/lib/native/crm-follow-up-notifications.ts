@@ -7,40 +7,33 @@ import {
   type FollowUpReminderSlot,
 } from "@/lib/crm/follow-up-reminder-window";
 import { parseMaybe } from "@/lib/crm/date-range";
-import { isNativeApp } from "@/lib/native/platform";
+import { pushIsActive } from "@/lib/native/push-notifications";
+import { loadLocalNotifications, type LocalNotificationsPlugin } from "@/lib/native/local-notifications";
 
-const CHANNEL_ID = "crm_follow_ups";
+/** Android locks a channel's sound at creation, so a sound fix needs a new id. */
+const CHANNEL_ID = "crm_follow_ups_v2";
 const ID_BASE = 410_000;
-const ID_SPAN = 2;
+const SLOTS: FollowUpReminderSlot[] = ["advance", "due", "hour", "late"];
+const ID_COUNT = 80_000 * SLOTS.length;
 
-type LocalNotificationsPlugin = typeof import("@capacitor/local-notifications").LocalNotifications;
-
-let pluginPromise: Promise<LocalNotificationsPlugin | null> | null = null;
 let permissionAsked = false;
 let actionListenerBound = false;
-
-async function getPlugin(): Promise<LocalNotificationsPlugin | null> {
-  if (!isNativeApp()) return null;
-  if (!pluginPromise) {
-    pluginPromise = import("@capacitor/local-notifications")
-      .then((m) => m.LocalNotifications)
-      .catch(() => null);
-  }
-  return pluginPromise;
-}
 
 function stableId(leadId: string, slot: FollowUpReminderSlot): number {
   let hash = 0;
   for (let i = 0; i < leadId.length; i += 1) {
     hash = (hash * 31 + leadId.charCodeAt(i)) >>> 0;
   }
-  const offset = slot === "advance" ? 0 : 1;
-  return ID_BASE + ((hash % 80_000) * ID_SPAN + offset);
+  return ID_BASE + (hash % 80_000) * SLOTS.length + SLOTS.indexOf(slot);
 }
 
 const ACTION_LABEL: Record<string, { en: string; ar: string }> = {
   call: { en: "Call", ar: "مكالمة" },
+  whatsapp: { en: "WhatsApp", ar: "واتساب" },
+  email: { en: "Email", ar: "بريد" },
   meeting: { en: "Meeting", ar: "ميتنج" },
+  follow_up: { en: "Follow-up", ar: "متابعة" },
+  send_proposal: { en: "Send proposal", ar: "إرسال عرض" },
 };
 
 function actionLabel(action: CrmNextAction, locale: "en" | "ar"): string {
@@ -53,6 +46,18 @@ function copyFor(
   locale: "en" | "ar"
 ): { title: string; body: string } {
   const action = actionLabel(lead.nextAction, locale);
+  if (slot === "hour") {
+    return {
+      title: locale === "ar" ? `${action} بعد ساعة` : `${action} in 1 hour`,
+      body: lead.name,
+    };
+  }
+  if (slot === "late") {
+    return {
+      title: locale === "ar" ? `متأخر: ${action} لسه متعملتش` : `Late: ${action} not done yet`,
+      body: lead.name,
+    };
+  }
   if (slot === "advance") {
     return {
       title: locale === "ar" ? `${action} بعد ربع ساعة` : `${action} in 15 minutes`,
@@ -79,10 +84,9 @@ async function ensureChannel(plugin: LocalNotificationsPlugin): Promise<void> {
     await plugin.createChannel({
       id: CHANNEL_ID,
       name: "CRM follow-ups",
-      description: "Call and meeting reminders",
+      description: "Scheduled follow-up reminders",
       importance: 5,
       visibility: 1,
-      sound: "default",
       vibration: true,
     });
   } catch {
@@ -93,7 +97,7 @@ async function ensureChannel(plugin: LocalNotificationsPlugin): Promise<void> {
 export async function bindCrmFollowUpNotificationActions(
   onOpenLead: (leadId: string) => void
 ): Promise<() => void> {
-  const plugin = await getPlugin();
+  const plugin = (await loadLocalNotifications())?.LocalNotifications;
   if (!plugin || actionListenerBound) return () => undefined;
   actionListenerBound = true;
   const handle = await plugin.addListener(
@@ -111,14 +115,16 @@ export async function bindCrmFollowUpNotificationActions(
 }
 
 /**
- * Schedule OS-level alarms for call/meeting follow-ups so the phone still
+ * Schedule OS-level alarms for scheduled follow-ups so the phone still
  * reminds the owner when the app is backgrounded or closed.
  */
 export async function syncNativeCrmFollowUpReminders(
   leads: CrmLead[],
   locale: "en" | "ar" = "ar"
 ): Promise<void> {
-  const plugin = await getPlugin();
+  // The server already sends these reminders; keeping both would ring twice.
+  if (pushIsActive()) return clearNativeCrmFollowUpReminders();
+  const plugin = (await loadLocalNotifications())?.LocalNotifications;
   if (!plugin) return;
   if (!(await ensurePermission(plugin))) return;
   await ensureChannel(plugin);
@@ -126,7 +132,7 @@ export async function syncNativeCrmFollowUpReminders(
   const pending = await plugin.getPending();
   const ours = pending.notifications.filter((n) => {
     const id = n.id;
-    return typeof id === "number" && id >= ID_BASE && id < ID_BASE + 160_000;
+    return typeof id === "number" && id >= ID_BASE && id < ID_BASE + ID_COUNT;
   });
   if (ours.length > 0) {
     await plugin.cancel({ notifications: ours.map((n) => ({ id: n.id })) });
@@ -156,7 +162,7 @@ export async function syncNativeCrmFollowUpReminders(
     const dueMs = due.getTime();
     if (dueMs < now - FOLLOW_UP_ADVANCE_MS || dueMs > horizon) continue;
 
-    for (const slot of ["advance", "due"] as FollowUpReminderSlot[]) {
+    for (const slot of SLOTS) {
       const at = reminderFireAt(due, slot);
       if (at.getTime() <= now + 5_000) continue;
       if (at.getTime() > horizon) continue;
@@ -177,13 +183,13 @@ export async function syncNativeCrmFollowUpReminders(
 }
 
 export async function clearNativeCrmFollowUpReminders(): Promise<void> {
-  const plugin = await getPlugin();
+  const plugin = (await loadLocalNotifications())?.LocalNotifications;
   if (!plugin) return;
   try {
     const pending = await plugin.getPending();
     const ours = pending.notifications.filter((n) => {
       const id = n.id;
-      return typeof id === "number" && id >= ID_BASE && id < ID_BASE + 160_000;
+      return typeof id === "number" && id >= ID_BASE && id < ID_BASE + ID_COUNT;
     });
     if (ours.length > 0) {
       await plugin.cancel({ notifications: ours.map((n) => ({ id: n.id })) });
