@@ -17,6 +17,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { employeeIdsForScope } from "../common/employee-scope";
 import { isAdminRole } from "../common/roles";
 import { NotificationsService } from "../notifications/notifications.service";
+import { closeLateFollowUp } from "./crm-follow-up-meta";
 import {
   assertCap,
   canViewOthersLeads,
@@ -309,6 +310,13 @@ export class CrmSharedService {
         version: { increment: 1 },
       },
     });
+    // Creating or reassigning a lead is not follow-up: the owner still has to act.
+    if (
+      input.type !== CrmActivityType.created &&
+      input.type !== CrmActivityType.assignment
+    ) {
+      await closeLateFollowUp(this.prisma, input.leadId);
+    }
     return row;
   }
 

@@ -17,7 +17,7 @@ import {
   asOptionalDate,
   NEXT_ACTIONS,
 } from "./crm-input";
-import { callFollowUpPatch } from "./crm-follow-up-meta";
+import { callFollowUpPatch, closeLateFollowUp } from "./crm-follow-up-meta";
 import { CrmSharedService } from "./crm-shared.service";
 
 const CALL_DIRECTIONS = new Set<string>(Object.values(CrmCallDirection));
@@ -244,6 +244,7 @@ export class CrmCallsService {
         };
 
         await tx.crmLead.update({ where: { id: leadId }, data: leadPatch });
+        await closeLateFollowUp(tx, leadId);
         await tx.crmCall.update({
           where: { id: call.id },
           data: { activityId: activity.id, feedbackId: feedback.id },

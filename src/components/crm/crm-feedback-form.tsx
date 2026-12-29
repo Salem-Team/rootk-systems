@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/hooks/use-translation";
+import { isFollowUpOverdue } from "@/lib/crm/date-range";
 import { appendLossReasonNote } from "@/lib/crm/loss-reason";
 import { NEXT_ACTIONS, TAGS, toLocalInput } from "@/lib/crm/lead-form-options";
 import type { MentionableUser } from "@/lib/mentions";
@@ -228,7 +229,10 @@ export function CrmFeedbackForm({
     setRequest(lead.request ?? "");
     setBudget(lead.budget ?? "");
     setNextAction(lead.nextAction === "none" ? "follow_up" : lead.nextAction);
-    setNextFollowUpAt(toLocalInput(lead.nextFollowUpAt));
+    // A passed date is what this feedback closes; the next one must be picked.
+    setNextFollowUpAt(
+      isFollowUpOverdue(lead.nextFollowUpAt) ? "" : toLocalInput(lead.nextFollowUpAt)
+    );
     setCustomerFeedback("");
     setMentionedUsers([]);
     setCallAnswered(true);

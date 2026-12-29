@@ -8,6 +8,7 @@ import {
   isRemindableFollowUpAction,
 } from "../src/crm/crm-follow-up-meta";
 import { CrmCallsService } from "../src/crm/crm-calls.service";
+import { CrmSharedService } from "../src/crm/crm-shared.service";
 
 describe("logging a call", () => {
   it("keeps the planned follow-up when no new date is given", () => {
@@ -32,7 +33,10 @@ describe("logging a call", () => {
       crmCall: { create: async () => row(), update: async () => row(), findUniqueOrThrow: async () => row() },
       crmLeadFeedback: { create: async () => row() },
       crmLeadActivity: { create: async () => row() },
-      crmLead: { update: async (a: { data: Record<string, unknown> }) => { leadData = a.data; } },
+      crmLead: {
+        update: async (a: { data: Record<string, unknown> }) => { leadData = a.data; },
+        updateMany: async () => ({ count: 0 }),
+      },
     };
     const prisma = {
       crmFeedbackType: { findFirst: async () => ({ id: "ft" }) },
@@ -123,5 +127,38 @@ describe("a client rings a seller", () => {
     });
     assert.deepEqual(await ring("answered"), { ok: true });
     assert.equal(seen.activity, undefined);
+  });
+});
+
+describe("working a late lead", () => {
+  const closes = async (type: string) => {
+    const closed: { where: { nextFollowUpAt: { lte: Date } }; data: unknown }[] = [];
+    const prisma = {
+      crmLeadActivity: { create: async () => ({ occurredAt: new Date() }) },
+      crmLead: {
+        update: async () => ({}),
+        updateMany: async (a: (typeof closed)[number]) => { closed.push(a); },
+      },
+    };
+    await new CrmSharedService(prisma as never, {} as never).writeLeadActivity("c", {
+      leadId: "l",
+      type: type as never,
+      title: "t",
+      actorId: "u",
+    });
+    return closed;
+  };
+
+  it("closes only a passed date, for any follow-up action", async () => {
+    for (const type of ["whatsapp", "note", "feedback", "stage_change"]) {
+      const [close] = await closes(type);
+      assert.ok(close.where.nextFollowUpAt.lte <= new Date());
+      assert.deepEqual(close.data, { nextFollowUpAt: null, nextAction: "none" });
+    }
+  });
+
+  it("creating or reassigning a lead leaves it late", async () => {
+    assert.equal((await closes("created")).length, 0);
+    assert.equal((await closes("assignment")).length, 0);
   });
 });

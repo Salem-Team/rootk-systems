@@ -73,6 +73,17 @@ export function callFollowUpPatch(
   };
 }
 
+/** Working a late lead closes its passed date, so it leaves the Delay tab. Future dates stay. */
+export async function closeLateFollowUp(
+  db: Pick<Prisma.TransactionClient, "crmLead">,
+  leadId: string
+): Promise<void> {
+  await db.crmLead.updateMany({
+    where: { id: leadId, nextFollowUpAt: { lte: new Date() } },
+    data: { nextFollowUpAt: null, nextAction: "none" },
+  });
+}
+
 export function clearFollowUpReminderMeta(raw: unknown): Prisma.InputJsonValue {
   const meta = asLeadMetadata(raw);
   delete meta[FOLLOW_UP_REMINDER_META_KEY];
