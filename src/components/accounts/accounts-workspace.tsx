@@ -247,7 +247,7 @@ export function AccountsWorkspace() {
           <AccountsCharts data={data} onMonthChange={setMonth} />
         </TabsContent>
         <TabsContent value="contracts">
-          <ContractsPanel {...panel} />
+          <ContractsPanel {...panel} onMonthChange={setMonth} />
         </TabsContent>
         <TabsContent value="obligations">
           <ObligationsPanel {...panel} />

@@ -13,6 +13,7 @@ import {
 } from "../backend/src/finance/finance-summary";
 import {
   areInstallmentsEqual,
+  installmentMonths,
   shiftMonth,
   splitInstallments,
   sumMoney,
@@ -140,5 +141,16 @@ assert.equal(sumMoney(Array(1000).fill({ amount: 0.1 })), 100);
 for (const [total, count] of [[100.01, 3], [99999.99, 7], [1234.5, 12], [10, 10]]) {
   assert.equal(sumMoney(splitInstallments(total, count, "2026-01-31")), total);
 }
+
+// Two installments in one month are one client; an empty selected month is still listed.
+const due = (...dates: string[]) => ({ installments: dates.map((dueDate) => ({ dueDate })) });
+assert.deepEqual(
+  installmentMonths([due("2027-01-01", "2027-01-31"), due("2026-12-31", "2027-01-05")], "2026-11"),
+  [
+    { month: "2026-11", clients: 0 },
+    { month: "2026-12", clients: 1 },
+    { month: "2027-01", clients: 2 },
+  ]
+);
 
 console.log("✓ finance summary and installment schedule");

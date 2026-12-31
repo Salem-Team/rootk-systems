@@ -41,6 +41,24 @@ export function sumMoney(rows: { amount: number }[]): number {
   return rows.reduce((total, row) => total + Math.round(row.amount * 100), 0) / 100;
 }
 
+/** Months that have installments, oldest first, with how many clients owe in each. */
+export function installmentMonths(
+  contracts: { installments: Pick<FinanceInstallment, "dueDate">[] }[],
+  selected: string
+): { month: string; clients: number }[] {
+  // The selected month is always listed, even with nothing due in it.
+  const counts = new Map([[selected, 0]]);
+  for (const contract of contracts) {
+    const months = contract.installments.map((item) => item.dueDate.slice(0, 7));
+    for (const month of new Set(months)) {
+      counts.set(month, (counts.get(month) ?? 0) + 1);
+    }
+  }
+  return [...counts]
+    .map(([month, clients]) => ({ month, clients }))
+    .sort((a, b) => a.month.localeCompare(b.month));
+}
+
 /** Latin digits in both languages, like the CRM pages; keeps piastres when there are any. */
 export function formatMoney(amount: number, locale: string): string {
   return new Intl.NumberFormat(locale === "ar" ? "ar-EG-u-nu-latn" : "en-EG", {

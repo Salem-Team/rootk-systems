@@ -10,22 +10,42 @@ import { SectionPanel } from "@/components/shared/section-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useTranslation } from "@/hooks/use-translation";
 import {
   areInstallmentsEqual,
   formatMoney,
   formatMonth,
+  installmentMonths,
   sumMoney,
 } from "@/lib/finance-schedule";
+import { cn } from "@/lib/utils";
 import type { FinanceContract, FinanceInstallment } from "@/types/finance";
 
-const FILTERS = ["all", "month", "late"] as const;
-type Filter = (typeof FILTERS)[number];
+const FILTERS = ["all", "late"] as const;
+type Filter = (typeof FILTERS)[number] | "month";
 
-export function ContractsPanel({ data, run, open }: AccountsPanelProps) {
+export function ContractsPanel({
+  data,
+  run,
+  open,
+  onMonthChange,
+}: AccountsPanelProps & { onMonthChange: (month: string) => void }) {
   const { t, locale } = useTranslation();
   const [filter, setFilter] = useState<Filter>("all");
   const { month, today } = data;
+  // Picking a month anywhere on the page, header included, filters by it.
+  const [lastMonth, setLastMonth] = useState(month);
+  if (month !== lastMonth) {
+    setLastMonth(month);
+    setFilter("month");
+  }
   const money = (amount: number) => formatMoney(amount, locale);
 
   const matches = (item: FinanceInstallment, by: Filter) =>
@@ -37,6 +57,9 @@ export function ContractsPanel({ data, run, open }: AccountsPanelProps) {
       contract.installments.some((item) => matches(item, by))
     );
   const shown = contractsFor(filter);
+  const dueThisMonth = data.contracts
+    .flatMap((contract) => contract.installments)
+    .filter((item) => matches(item, "month"));
 
   function remove(contract: FinanceContract) {
     if (contract.installments.some((item) => item.paidOn)) {
@@ -61,7 +84,7 @@ export function ContractsPanel({ data, run, open }: AccountsPanelProps) {
       <div
         role="group"
         aria-label={t("common.filters")}
-        className="mb-4 flex flex-wrap gap-2"
+        className="mb-4 flex flex-wrap items-center gap-2"
       >
         {FILTERS.map((item) => (
           <Button
@@ -72,11 +95,56 @@ export function ContractsPanel({ data, run, open }: AccountsPanelProps) {
             aria-pressed={filter === item}
             onClick={() => setFilter(item)}
           >
-            {t(`accounts.filter.${item}`, { month: formatMonth(month, locale) })}
+            {t(`accounts.filter.${item}`)}
             <span className="opacity-70">{contractsFor(item).length}</span>
           </Button>
         ))}
+        <Select
+          value={filter === "month" ? month : ""}
+          onValueChange={(next) => {
+            // Radix also reports "" when the value is cleared from outside.
+            if (!next) return;
+            setFilter("month");
+            onMonthChange(next);
+          }}
+        >
+          <SelectTrigger
+            aria-label={t("accounts.monthFilter")}
+            className={cn(
+              "h-8 w-auto gap-2 text-xs font-medium max-sm:h-10",
+              filter === "month" && "border-primary font-semibold text-primary"
+            )}
+          >
+            <SelectValue placeholder={t("accounts.monthFilter")} />
+          </SelectTrigger>
+          <SelectContent>
+            {installmentMonths(data.contracts, month).map((item) => (
+              <SelectItem key={item.month} value={item.month}>
+                {t("accounts.filter.month", { month: formatMonth(item.month, locale) })}
+                {` (${item.clients})`}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
+      {filter === "month" && dueThisMonth.length > 0 ? (
+        <p
+          aria-live="polite"
+          className="mb-4 flex flex-wrap justify-between gap-x-4 gap-y-1 rounded-xl bg-muted/50 px-4 py-3 text-sm"
+        >
+          <span>
+            {t("accounts.collectedOf", {
+              amount: money(sumMoney(dueThisMonth.filter((item) => item.paidOn))),
+              total: money(sumMoney(dueThisMonth)),
+            })}
+          </span>
+          <strong>
+            {t("accounts.remaining", {
+              amount: money(sumMoney(dueThisMonth.filter((item) => !item.paidOn))),
+            })}
+          </strong>
+        </p>
+      ) : null}
       {shown.length === 0 ? (
         <EmptyState
           compact
@@ -163,7 +231,7 @@ export function ContractsPanel({ data, run, open }: AccountsPanelProps) {
                 </div>
                 <details
                   // Remount on a filter change so the matching installments show at once.
-                  key={filter}
+                  key={`${filter}-${month}`}
                   open={filter !== "all"}
                   className="mt-3 border-t border-border/60 pt-2"
                 >
