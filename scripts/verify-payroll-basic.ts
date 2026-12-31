@@ -4,6 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { PayrollPayslipCalcService } from "../backend/src/payroll/services/payroll-payslip-calc.service";
+import { PayrollPeriodService } from "../backend/src/payroll/services/payroll-period.service";
 import { mergePolicy } from "../backend/src/lib/payroll-defaults";
 import { periodBoundsFor } from "../backend/src/payroll/payroll.helpers";
 
@@ -40,6 +41,25 @@ async function main() {
 
   const joinedLate = await slipFor("2026-12-20", null);
   assert.ok(joinedLate.net > 0 && joinedLate.net < 10000);
+
+  // An advance taken after the last run is off the salary until the month is locked.
+  const saved = { id: "row", employeeId: "emp", payload: { net: 10000, advances: 0 } };
+  const rowsWhen = async (locked: boolean) => {
+    const service = new PayrollPeriodService(
+      { employeePayslip: { findMany: async () => [saved] } } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never
+    );
+    service.preview = (async () => ({
+      locked,
+      payslips: [{ employeeId: "emp", net: 7000, advances: 3000 }],
+    })) as never;
+    return (await service.currentRows("cmp"))[0].payload as { net: number };
+  };
+  assert.equal((await rowsWhen(false)).net, 7000);
+  assert.equal((await rowsWhen(true)).net, 10000);
 
   console.log("✓ payroll pays the basic salary less advances");
 }

@@ -1,30 +1,35 @@
 import { Badge } from "@/components/ui/badge";
 import { formatEgp } from "@/lib/payroll";
 import { useTranslation } from "@/hooks/use-translation";
-import type { EmployeeSalaryProfile } from "@/types/payroll";
+import type { EmployeePayslip, EmployeeSalaryProfile } from "@/types/payroll";
 
 export function SalaryProfileDeductionsCard({
   profile,
+  payslip,
   deductionsTotal,
   loc,
 }: {
   profile: EmployeeSalaryProfile;
+  payslip?: EmployeePayslip | null;
   deductionsTotal: number;
   loc: "en" | "ar";
 }) {
   const { t } = useTranslation();
 
-  const deductionRows = [
-    { label: t("payroll.insurance"), value: profile.deductions.insurance },
-    { label: t("payroll.tax"), value: profile.deductions.tax },
-    { label: t("payroll.loan"), value: profile.deductions.loan },
-    { label: t("payroll.advances"), value: profile.deductions.advances },
-    {
-      label: t("payroll.recurringDeductions"),
-      value: profile.deductions.recurring,
-    },
-    { label: t("payroll.penalties"), value: profile.deductions.penalties },
-  ];
+  // Only advances come off the pay once there is a payslip.
+  const deductionRows = payslip
+    ? [{ label: t("payroll.advances"), value: payslip.advances }]
+    : [
+        { label: t("payroll.insurance"), value: profile.deductions.insurance },
+        { label: t("payroll.tax"), value: profile.deductions.tax },
+        { label: t("payroll.loan"), value: profile.deductions.loan },
+        { label: t("payroll.advances"), value: profile.deductions.advances },
+        {
+          label: t("payroll.recurringDeductions"),
+          value: profile.deductions.recurring,
+        },
+        { label: t("payroll.penalties"), value: profile.deductions.penalties },
+      ];
 
   return (
     <section className="surface-panel overflow-hidden">

@@ -6,7 +6,6 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PayrollAdminView } from "@/components/payroll/payroll-admin-view";
 import { PayrollEmployeeView } from "@/components/payroll/payroll-employee-view";
 import {
-  getAllPayslips,
   getEmployeePayslip,
   getPayrollDashboard,
   getPayrollPolicies,
@@ -81,11 +80,10 @@ export function PayrollWorkspace() {
           if (history.success) setMyHistory(history.data);
           if (emp.success) setEmployees(emp.data);
         } else {
-          const [dash, pol, ruleRes, slips, rep, emp] = await Promise.all([
+          const [dash, pol, ruleRes, rep, emp] = await Promise.all([
             getPayrollDashboard(),
             getPayrollPolicies(),
             getPayrollRules(),
-            getAllPayslips(),
             getPayrollReports(),
             getWorkforceEmployees(),
           ]);
@@ -93,9 +91,6 @@ export function PayrollWorkspace() {
           if (dash.success) setSummary(dash.data);
           if (pol.success) setPolicies(pol.data);
           if (ruleRes.success) setRules(ruleRes.data);
-          if (slips.success) {
-            setPayslips(slips.data);
-          }
           if (emp.success) {
             setEmployees(emp.data);
             setSelectedEmployeeId((prev) => {
@@ -130,14 +125,13 @@ export function PayrollWorkspace() {
   }, [role, periodId, periodReloadNonce]);
 
   async function refreshPayrollCalculations() {
-    const [dash, slips, rep, ruleRes] = await Promise.all([
+    const [dash, rep, ruleRes] = await Promise.all([
       getPayrollDashboard(),
-      getAllPayslips(),
       getPayrollReports(),
       getPayrollRules(),
     ]);
     if (dash.success) setSummary(dash.data);
-    if (slips.success) setPayslips(slips.data);
+    setPeriodReloadNonce((n) => n + 1);
     if (rep.success) setReports(rep.data);
     if (ruleRes.success) setRules(ruleRes.data);
   }

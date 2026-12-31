@@ -11,7 +11,6 @@ import {
   canApproveFinance,
   canEditPolicies,
   canViewAllPayroll,
-  getAllPayslips,
   getPayrollDashboard,
   getPayrollPeriodPreview,
 } from "@/services/payroll.service";
@@ -174,9 +173,7 @@ export function PayrollAdminView({
   const viewAll = canViewAllPayroll(persona);
 
   function refreshPayslipsAndSummary() {
-    void getAllPayslips().then((res) => {
-      if (res.success) onPayslipsChange(res.data);
-    });
+    onPeriodReload();
     void getPayrollDashboard().then((res) => {
       if (res.success) onSummaryChange(() => res.data);
     });
@@ -199,7 +196,6 @@ export function PayrollAdminView({
       onPeriodReload();
     } else {
       refreshPayslipsAndSummary();
-      onPeriodReload();
     }
     if (!calc.success) {
       toast.message(calc.message ?? t("payroll.salarySavedPreviewOnly"));

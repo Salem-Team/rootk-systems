@@ -7,11 +7,15 @@ import {
   slipDeductionsTotal,
   SALARY_DUE_DAY,
 } from "../payroll.helpers";
+import { PayrollPeriodService } from "./payroll-period.service";
 
 /** Payroll KPI dashboard + department/cost reports for the current period. */
 @Injectable()
 export class PayrollDashboardService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly periodService: PayrollPeriodService
+  ) {}
 
   async dashboard(companyId: string) {
     const period = periodBounds();
@@ -19,9 +23,7 @@ export class PayrollDashboardService {
       where: { companyId, periodId: period.periodId },
       orderBy: { createdAt: "desc" },
     });
-    const slips = await this.prisma.employeePayslip.findMany({
-      where: { companyId, periodId: period.periodId },
-    });
+    const slips = await this.periodService.currentRows(companyId);
 
     let totalDeductions = 0;
     let totalOvertime = 0;
@@ -115,15 +117,13 @@ export class PayrollDashboardService {
 
   async reports(companyId: string) {
     const period = periodBounds();
-    const [slips, employees, allSlips, runs] = await Promise.all([
-      this.prisma.employeePayslip.findMany({
-        where: { companyId, periodId: period.periodId },
-      }),
+    const [slips, employees, pastSlips, runs] = await Promise.all([
+      this.periodService.currentRows(companyId),
       this.prisma.employee.findMany({
         where: { companyId, deletedAt: null },
       }),
       this.prisma.employeePayslip.findMany({
-        where: { companyId },
+        where: { companyId, periodId: { not: period.periodId } },
         select: { periodId: true, payload: true },
       }),
       this.prisma.payrollRun.findMany({
@@ -192,7 +192,7 @@ export class PayrollDashboardService {
 
     // Aggregate historical months from slips (prefer) + run payloads.
     const monthMap = new Map<string, { net: number; overtime: number }>();
-    for (const row of allSlips) {
+    for (const row of [...pastSlips, ...slips]) {
       const p = (row.payload ?? {}) as Record<string, number | undefined>;
       const cur = monthMap.get(row.periodId) ?? { net: 0, overtime: 0 };
       cur.net += Number(p.net ?? p.netPay ?? 0);

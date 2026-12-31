@@ -39,10 +39,8 @@ export class PayrollRunsService {
       );
     }
     const nextStatus = nextRunStatus(currentStatus);
-    const shouldRecalculate =
-      !latest ||
-      currentStatus === "draft" ||
-      currentStatus === "hr_review";
+    // Advances can still be taken until approval, so approval must count them.
+    const shouldRecalculate = currentStatus !== "approved";
 
     const employees = await this.prisma.employee.findMany({
       where: {

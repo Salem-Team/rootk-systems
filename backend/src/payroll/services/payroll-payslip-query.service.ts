@@ -1,8 +1,8 @@
 import { Injectable } from "@nestjs/common";
+import type { Prisma } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
 import {
   slipDeductionsTotal,
-  periodBounds,
   periodBoundsFor,
 } from "../payroll.helpers";
 
@@ -132,39 +132,12 @@ export class PayrollPayslipQueryService {
     };
   }
 
-  async payslips(companyId: string, employeeId?: string) {
-    const period = periodBounds();
-    const rows = await this.prisma.employeePayslip.findMany({
-      where: {
-        companyId,
-        periodId: period.periodId,
-        ...(employeeId ? { employeeId } : {}),
-      },
-      orderBy: { createdAt: "asc" },
-    });
-    return rows.map((row) => this.toClientPayslip(row));
-  }
-
-  /**
-   * Current-period payslip only if a payroll run already persisted one.
-   * Never invents/seeds payslips on GET.
-   */
-  async payslip(companyId: string, employeeId: string) {
-    const period = periodBounds();
-    const row = await this.prisma.employeePayslip.findUnique({
-      where: {
-        companyId_employeeId_periodId: {
-          companyId,
-          employeeId,
-          periodId: period.periodId,
-        },
-      },
-    });
-    if (!row) return null;
-    return this.toClientPayslip(row);
-  }
-
-  async history(companyId: string, employeeId: string) {
+  /** `current` holds this month's rows with up-to-date figures. */
+  async history(
+    companyId: string,
+    employeeId: string,
+    current: { id: string; payload: Prisma.JsonValue }[]
+  ) {
     const rows = await this.prisma.employeePayslip.findMany({
       where: { companyId, employeeId },
       orderBy: [{ periodId: "desc" }, { createdAt: "desc" }],
@@ -175,6 +148,11 @@ export class PayrollPayslipQueryService {
       seen.add(row.periodId);
       return true;
     });
-    return unique.map((r) => this.toHistoryItem(r));
+    return unique.map((r) =>
+      this.toHistoryItem({
+        ...r,
+        payload: current.find((row) => row.id === r.id)?.payload ?? r.payload,
+      })
+    );
   }
 }

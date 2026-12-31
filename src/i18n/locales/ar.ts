@@ -2918,7 +2918,7 @@ export const ar: TranslationKeys = {
     finalSalaryFromContract:
       "الإجمالي من مكوّنات العقد ناقص الخصومات التعاقدية (سلف، تأمين، ضريبة، …).",
     finalSalaryFromRun:
-      "صافي الفترة من محرك الرواتب — شامل أثر الحضور والإجازات.",
+      "الراتب الأساسي ناقص السلف المدفوعة في الشهر.",
     contractPreview: "معاينة من العقد",
     periodCalculated: "من جرد الرواتب",
     includesAttendanceImpacts: "يشمل خصومات الحضور/الإجازات",

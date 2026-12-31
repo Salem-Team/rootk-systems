@@ -59,16 +59,23 @@ export class PayrollService {
     return this.dashboardService.reports(companyId);
   }
 
-  payslips(companyId: string, employeeId?: string) {
-    return this.payslipQueryService.payslips(companyId, employeeId);
+  async payslips(companyId: string) {
+    const rows = await this.periodService.currentRows(companyId);
+    return rows.map((row) => this.payslipQueryService.toClientPayslip(row));
   }
 
-  payslip(companyId: string, employeeId: string) {
-    return this.payslipQueryService.payslip(companyId, employeeId);
+  /** Current-period payslip only if a payroll run already persisted one. */
+  async payslip(companyId: string, employeeId: string) {
+    const slips = await this.payslips(companyId);
+    return slips.find((slip) => slip.employeeId === employeeId) ?? null;
   }
 
-  history(companyId: string, employeeId: string) {
-    return this.payslipQueryService.history(companyId, employeeId);
+  async history(companyId: string, employeeId: string) {
+    return this.payslipQueryService.history(
+      companyId,
+      employeeId,
+      await this.periodService.currentRows(companyId)
+    );
   }
 
   listPeriods(companyId: string) {

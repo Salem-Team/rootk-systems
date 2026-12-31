@@ -2927,7 +2927,7 @@ export const en = {
     finalSalaryFromContract:
       "Gross from contract pay components minus contractual deductions (advances, insurance, tax, …).",
     finalSalaryFromRun:
-      "Period net from the payroll engine — includes attendance and leave impacts.",
+      "Basic salary less the advances paid this month.",
     contractPreview: "Contract preview",
     periodCalculated: "From payroll run",
     includesAttendanceImpacts: "Includes attendance/leave deductions",

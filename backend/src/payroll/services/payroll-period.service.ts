@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
 import {
   normalizeRunStatus,
+  periodBounds,
   periodBoundsFor,
   roundMoney,
   SALARY_DUE_DAY,
@@ -202,6 +203,27 @@ export class PayrollPeriodService {
       totals: live.totals,
       payslips: live.payslips,
     };
+  }
+
+  /**
+   * This month's saved payslips, with live figures until the month is locked:
+   * an advance recorded after the last run must already be off the salary.
+   */
+  async currentRows(companyId: string) {
+    const { periodId } = periodBounds();
+    const rows = await this.prisma.employeePayslip.findMany({
+      where: { companyId, periodId },
+      orderBy: { createdAt: "asc" },
+    });
+    if (rows.length === 0) return rows;
+    const { locked, payslips } = await this.preview(companyId, periodId);
+    if (locked) return rows;
+    return rows.map((row) => {
+      const live = payslips.find((slip) => slip.employeeId === row.employeeId);
+      return live
+        ? { ...row, payload: live as unknown as Prisma.JsonValue }
+        : row;
+    });
   }
 
   /**

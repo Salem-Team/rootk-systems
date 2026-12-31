@@ -16,6 +16,7 @@ import {
   listSalaryProfiles,
 } from "@/services/payroll.service";
 import { formatEgp } from "@/lib/payroll";
+import { cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
 import type { Employee } from "@/types";
 import type {
@@ -182,9 +183,22 @@ export function PayrollSalaryTab({
                         </Badge>
                       )}
                       {slip ? (
-                        <Badge variant="outline" className="tabular-nums">
-                          {t("payroll.netSalary")}: {formatEgp(slip.net, loc)}
-                        </Badge>
+                        <>
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              "tabular-nums",
+                              slip.advances > 0 &&
+                                "text-rose-700 dark:text-rose-300"
+                            )}
+                          >
+                            {t("payroll.advances")}:{" "}
+                            {formatEgp(slip.advances, loc)}
+                          </Badge>
+                          <Badge variant="outline" className="tabular-nums">
+                            {t("payroll.netSalary")}: {formatEgp(slip.net, loc)}
+                          </Badge>
+                        </>
                       ) : null}
                       {canEditSalary ? (
                         <Button
